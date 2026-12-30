@@ -2,6 +2,7 @@ import { lireAccidentPourAbsence } from '../services/accidentAbsenceService'
 import { rejoindreListeMessager } from '../utils/messageMessager'
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
+import ConflitAbsenceModal from '../components/ConflitAbsenceModal'
 // ═══════════════════════════════════════════════════════════
 // 🌴 PAGE GESTION DES ABSENCES & CONGÉS - V7
 // Avec jours fériés intégrés + affichage calendrier corrigé
@@ -18,6 +19,7 @@ import { useNavigate } from 'react-router-dom'
 // donc plus le rail de `RaccourcisPages`, et le tissu ne borde plus l'en-tête — il
 // reste dans les deux tiroirs, qui sont des feuilles qui glissent.
 import { soldeMoyen, prochainRetour, formatRetourFr } from '../services/congesRestants'
+import { findConflictForAbsence, findNextPendingConflict, getPendingConflictsWithAbsences } from '../services/attendanceConflicts'
 import { BogolanPastilleSvg } from '../components/BogolanMudclothSvg'
 import AbsencesCalendrier from '../components/AbsencesCalendrier'
 import { STATUTS_ABSENCE, getMotifConfig } from '../constants/motifsAbsence'
@@ -45,7 +47,7 @@ import useAbsencesKpiVisibility from '../hooks/useAbsencesKpiVisibility'
 import './AbsencesAfroTech.css'
 import HolidayService from '../services/holidayService'
 import LeaveBalanceService from '../services/leaveBalanceService'
-import { Footprints, Trash2, X, Save, CalendarOff, User, FileText, AlertTriangle, Clock, Search, Edit3, Check, XCircle, Download, ChevronLeft, ChevronRight, Calendar, CalendarDays, List, TrendingUp, Timer, BarChart3, Filter, Hourglass, RefreshCw, CheckCircle2, AlertCircle, Upload, Paperclip, Eye, FileImage, File, ZoomIn, ZoomOut, ExternalLink, ShieldCheck, Ban, Inbox, MessageSquare, Scale } from 'lucide-react'
+import { Footprints, Trash2, X, Save, CalendarOff, User, FileText, AlertTriangle, Clock, Search, Edit3, Check, XCircle, Download, ChevronLeft, ChevronRight, Calendar, CalendarDays, List, TrendingUp, Timer, BarChart3, Filter, Hourglass, RefreshCw, CheckCircle2, Upload, Paperclip, Eye, FileImage, File, ZoomIn, ZoomOut, ExternalLink, ShieldCheck, Inbox, MessageSquare, Scale } from 'lucide-react'
 import toast from 'react-hot-toast'
 import './AbsencesFelicitation.css'
 
@@ -682,6 +684,7 @@ export default function Absences() {
   const [selectedConflictData, setSelectedConflictData] = useState(null)
   const [conflictNote, setConflictNote] = useState('')
   const [resolvingConflict, setResolvingConflict] = useState(false)
+  const conflictAttendanceRequest = useRef(0)
 
   const [showDeleteRequestModal, setShowDeleteRequestModal] = useState(false)
   const [requestToDelete, setRequestToDelete] = useState(null)
@@ -824,7 +827,7 @@ export default function Absences() {
           id, employee_id, enterprise_id, start_date, end_date, reason, status, notes, document_url, created_at,
           count_holidays_as_leave,
           employees (id, first_name, last_name, matricule, photo_url),
-          enterprises (name)
+          enterprises (name, timezone)
         `)
         .order('start_date', { ascending: false })
       if (targetId !== 'all') absQuery = absQuery.eq('enterprise_id', targetId)
@@ -1201,7 +1204,15 @@ export default function Absences() {
     setRequestToDelete(null)
   }
 
-  const getConflictForAbsence = useCallback((absenceId) => conflicts.find(c => c.absence_id === absenceId) || null, [conflicts])
+  const getConflictForAbsence = useCallback(
+    (absenceId) => findConflictForAbsence(conflicts, absenceId),
+    [conflicts],
+  )
+
+  const pendingConflictTargets = useMemo(
+    () => getPendingConflictsWithAbsences(conflicts, absences),
+    [conflicts, absences],
+  )
 
   // Conflits de pointage indexés par absence (pour le calendrier)
   const conflitParAbsence = useMemo(() => {
@@ -1219,7 +1230,7 @@ export default function Absences() {
     const map = {}
     absences.forEach(a => {
       if ((a.reason || 'autre') !== 'conge') return
-      if (a.status !== 'approuve') return
+      if (a.status === 'refuse') return
       if (!a.start_date || !a.end_date) return
       if (a.end_date < debutAnnee || a.start_date > finAnnee) return
       const debut = a.start_date < debutAnnee ? debutAnnee : a.start_date
@@ -1266,10 +1277,44 @@ export default function Absences() {
   }
 
 
-  const openConflictModal = (absence, conflict) => {
-    setSelectedConflictData({ absence, conflict })
+  const closeConflictModal = () => {
+    conflictAttendanceRequest.current += 1
+    setShowConflictModal(false)
+    setSelectedConflictData(null)
+    setConflictNote('')
+  }
+
+  const openConflictModal = async (absence, conflict) => {
+    const requestId = ++conflictAttendanceRequest.current
+    const hasAttendanceId = Boolean(conflict.attendance_id)
+    setSelectedConflictData({
+      absence,
+      conflict,
+      attendance: null,
+      attendanceLoading: hasAttendanceId,
+      attendanceError: !hasAttendanceId,
+    })
     setConflictNote('')
     setShowConflictModal(true)
+
+    if (!hasAttendanceId) return
+    try {
+      const { data: attendance, error } = await supabase
+        .from('attendances')
+        .select('id, check_time, check_type, method, is_auto_closed, created_at')
+        .eq('id', conflict.attendance_id)
+        .maybeSingle()
+      if (error) throw error
+      if (requestId !== conflictAttendanceRequest.current) return
+      setSelectedConflictData((current) => current?.conflict?.id === conflict.id
+        ? { ...current, attendance: attendance || null, attendanceLoading: false, attendanceError: !attendance }
+        : current)
+    } catch {
+      if (requestId !== conflictAttendanceRequest.current) return
+      setSelectedConflictData((current) => current?.conflict?.id === conflict.id
+        ? { ...current, attendanceLoading: false, attendanceError: true }
+        : current)
+    }
   }
 
   const resolveConflict = async (action) => {
@@ -1487,9 +1532,9 @@ export default function Absences() {
     }, 0)
 
     const enAttente = absences.filter(a => (a.status || 'approuve') === 'en_attente').length
-    const conflitsPending = conflicts.filter(c => c.status === 'pending').length
+    const conflitsPending = pendingConflictTargets.length
     return { enCours, ceMois, joursMois, enAttente, conflitsPending }
-  }, [absences, conflicts, getHolidaySet])
+  }, [absences, pendingConflictTargets, getHolidaySet])
 
   const checkOverlap = useCallback((empId, startDate, endDate, excludeId = null) => {
     if (!empId || !startDate || !endDate) return null
@@ -1836,6 +1881,17 @@ export default function Absences() {
     setSortBy('date_desc')
   }
 
+  // La bannière ouvre directement le premier conflit exploitable, sans détour
+  // par une liste filtrée : les faits utiles arrivent dans la modale d'arbitrage.
+  const showPendingConflicts = () => {
+    const next = findNextPendingConflict(conflicts, absences)
+    if (!next) {
+      toast.error('Aucun conflit associé à une absence disponible.')
+      return
+    }
+    openConflictModal(next.absence, next.conflict)
+  }
+
   // L'entreprise active décide des motifs visibles (globaux + les siens)
   const entrepriseActiveId = admin?.role === 'super_admin'
     ? selectedEntrepriseId
@@ -2050,20 +2106,31 @@ export default function Absences() {
                 plafondConges={leaveConfig.annual_leave_cap || 30}
                 jours={transat.jours}
                 retour={transat.retour}
-                onVoirConflits={() => setFilterConflict('with_conflict')}
+                onVoirConflits={showPendingConflicts}
                 onVoirDemandes={() => setActiveTab('demandes')}
               />
 
-              {stats.conflitsPending > 0 && (
-                <div className="abs-couture-alerte">
-                  <AlertTriangle size={20} color="var(--abs-orange)" />
-                  <p style={{ color: 'var(--abs-orange)', fontSize: 14, fontWeight: 600, margin: 0 }}>
-                    {stats.conflitsPending} conflit{stats.conflitsPending > 1 ? 's' : ''} absence/pointage nécessite{stats.conflitsPending > 1 ? 'nt' : ''} votre attention.
-                  </p>
-                  <button onClick={() => setFilterConflict('with_conflict')} className="abs-btn">
-                    Voir les conflits
+              {pendingConflictTargets.length > 0 && (
+                <section className="abs-conflit-banniere" role="status" aria-live="polite" data-testid="abs-conflits-banniere">
+                  <div className="abs-conflit-banniere-sceau" aria-hidden="true">
+                    <AlertTriangle size={25} />
+                  </div>
+                  <div className="abs-conflit-banniere-copy">
+                    <p className="abs-conflit-banniere-titre">
+                      {pendingConflictTargets.length} conflit{pendingConflictTargets.length > 1 ? 's' : ''} pointage / absence à arbitrer
+                    </p>
+                    <p className="abs-conflit-banniere-texte">
+                      Une présence a été pointée pendant une absence déclarée. Vérifiez les faits avant de décider.
+                    </p>
+                  </div>
+                  <span className="abs-conflit-banniere-compteur" aria-label={`Premier conflit sur ${pendingConflictTargets.length}`}>
+                    1 sur {pendingConflictTargets.length}
+                  </span>
+                  <button type="button" onClick={showPendingConflicts} className="abs-conflit-banniere-action" data-testid="abs-arbitrer-prochain-conflit">
+                    <span>Arbitrer le prochain conflit</span>
+                    <ChevronRight size={20} aria-hidden="true" />
                   </button>
-                </div>
+                </section>
               )}
 
               {/* LA BARRE D'OUTILS, À LA COTE (12/12). Elle était écrite en `style`
@@ -2107,6 +2174,17 @@ export default function Absences() {
                       étaient branchés deux fois, ils ne le sont plus qu'une. */}
                 </div>
               </div>
+
+              {viewMode === 'list' && filterConflict === 'with_conflict' && (
+                <div className="abs-couture-alerte" role="status" aria-live="polite" data-testid="abs-conflits-resultats">
+                  <AlertTriangle size={20} color="var(--abs-orange)" aria-hidden="true" />
+                  <p style={{ color: 'var(--abs-orange)', fontSize: 14, fontWeight: 600, margin: 0 }}>
+                    {filteredAbsences.length > 0
+                      ? `Conflits en attente : ${stats.conflitsPending} · Absences concernées : ${filteredAbsences.length}. Ouvrez l'action d'arbitrage sur une carte.`
+                      : 'Aucun conflit en attente associé aux absences chargées.'}
+                  </p>
+                </div>
+              )}
 
               {showFilters && (
                 <div className="filters-panel" style={S.filtersPanel}>
@@ -2193,9 +2271,9 @@ export default function Absences() {
                     setSelectedCalendarDay(null)
                   }}
                   getHolidaySet={getHolidaySet}
-                  joursPrisParEmploye={joursPrisParEmploye}
-                  soldesParEmploye={soldesParEmploye}
-                  plafondConges={leaveConfig.annual_leave_cap || 30}
+                  soldesConges={calendarDate.getFullYear() === anneeSoldes
+                    ? Object.fromEntries(leaveBalancesPreview.map(b => [b.employee_id, b]))
+                    : null}
                   conflitParAbsence={conflitParAbsence}
                   onModifier={handleEdit}
                   onChangerStatut={(a, statut) => handleStatusChange(a.id, statut)}
@@ -2215,7 +2293,11 @@ export default function Absences() {
                       <div style={S.empty}>
                         <CalendarOff size={48} color="var(--abs-text-soft)" style={{ marginBottom: 16 }} />
                         <p style={S.emptyTitle}>Aucune absence trouvée</p>
-                        <p style={S.emptySubtitle}>{searchQuery || filterMotif !== 'all' ? 'Modifiez vos filtres' : 'Aucune absence enregistrée'}</p>
+                        <p style={S.emptySubtitle}>
+                          {filterConflict === 'with_conflict'
+                            ? 'Aucun conflit en attente à afficher.'
+                            : searchQuery || filterMotif !== 'all' ? 'Modifiez vos filtres' : 'Aucune absence enregistrée'}
+                        </p>
                       </div>
                     ) : paginatedAbsences.map((abs, i) => (
                       <AbsenceCard
@@ -2761,12 +2843,12 @@ export default function Absences() {
             // « Reste 30 sur 30 » à un employé qui en avait 24 (09/12/2026). Sans solde
             // calculé, `null` : le bloc se tait au lieu d'inventer.
             const id = formData.employee_id
-            const lu = id && soldesParEmploye ? soldesParEmploye[id] : null
+            const lu = id && soldesParEmploye && formData.start_date?.slice(0, 4) === String(anneeSoldes) && formData.end_date?.slice(0, 4) === String(anneeSoldes) ? soldesParEmploye[id] : null
             if (lu == null || !Number.isFinite(Number(lu))) return null
             return {
               pris: joursPrisParEmploye[id] ?? 0,
               plafond: leaveConfig.annual_leave_cap || 30,
-              restant: Math.max(0, Number(lu)),
+              restant: Number(lu),
             }
           })()}
           onVoirHistorique={(emp) => setShowEmployeeHistory(emp)}
@@ -2962,59 +3044,21 @@ export default function Absences() {
           </div>
         )}
 
-        {/* ═══ MODAL GESTION CONFLIT ═══ */}
+        {/* La même modale d’arbitrage est utilisée depuis Absences et le tableau de bord. */}
         {showConflictModal && selectedConflictData && (
-          <div style={S.overlay} onClick={() => setShowConflictModal(false)}>
-            <div style={{ background: 'var(--abs-bg-elevated)', border: '1px solid rgba(249,115,22,.2)', borderRadius: 24, width: '100%', maxWidth: 560, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.5)', animation: 'slideUp .3s ease forwards' }} onClick={e => e.stopPropagation()}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 24, borderBottom: '1px solid var(--abs-line-soft)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div style={{ width: 46, height: 46, borderRadius: 14, background: 'rgba(249,115,22,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <AlertTriangle size={24} color="var(--abs-orange)" />
-                  </div>
-                  <div>
-                    <h2 style={{ color: 'var(--abs-text)', fontSize: 20, fontWeight: 700, margin: 0 }}>Gérer le conflit</h2>
-                    <p style={{ color: 'var(--abs-orange)', fontSize: 13, margin: '4px 0 0 0' }}>
-                      {selectedConflictData.absence.employees?.first_name} {selectedConflictData.absence.employees?.last_name}
-                    </p>
-                  </div>
-                </div>
-                <button onClick={() => setShowConflictModal(false)} style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--abs-line-soft)', border: '1px solid var(--abs-line)', color: 'var(--abs-text-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><X size={20} /></button>
-              </div>
-              <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 12 }}>
-                  {[
-                    { label: 'Employé', value: `${selectedConflictData.absence.employees?.first_name} ${selectedConflictData.absence.employees?.last_name}` },
-                    { label: 'Motif absence', value: getMotifConfig(selectedConflictData.absence.reason).label },
-                    { label: 'Période', value: `${formatDateFr(selectedConflictData.absence.start_date)} → ${formatDateFr(selectedConflictData.absence.end_date)}` }
-                  ].map((item, i) => (
-                    <div key={i} style={{ background: 'var(--abs-fill-soft)', border: '1px solid var(--abs-line-soft)', borderRadius: 12, padding: 14 }}>
-                      <span style={{ display: 'block', color: 'var(--abs-text-faint)', fontSize: 11, marginBottom: 6, textTransform: 'uppercase', letterSpacing: .5 }}>{item.label}</span>
-                      <span style={{ display: 'block', color: 'var(--abs-text)', fontSize: 13, fontWeight: 600 }}>{item.value}</span>
-                    </div>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <label style={{ color: 'var(--abs-text)', fontSize: 13, fontWeight: 500 }}>Note de résolution (optionnel)</label>
-                  <textarea value={conflictNote} onChange={e => setConflictNote(e.target.value)} style={{ minHeight: 90, resize: 'vertical', padding: '14px 16px', borderRadius: 12, border: '1px solid var(--abs-line)', background: 'var(--abs-fill)', color: 'var(--abs-text)', fontFamily: 'inherit', fontSize: 14, outline: 'none' }} placeholder="Ex: Retour anticipé validé par le responsable..." />
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {[
-                    { action: 'kept_absence', icon: CheckCircle2, color: 'var(--abs-emerald)', borderColor: 'rgba(16,185,129,.2)', bg: 'rgba(16,185,129,.08)', title: 'Maintenir l\'absence', subtitle: 'Le pointage reste, l\'absence est conservée' },
-                    { action: 'cancelled_absence', icon: ShieldCheck, color: '#6366F1', borderColor: 'rgba(99,102,241,.2)', bg: 'rgba(99,102,241,.08)', title: 'Annuler l\'absence', subtitle: 'Le pointage reste, l\'absence est supprimée' },
-                    { action: 'ignored_conflict', icon: Ban, color: 'var(--abs-text-faint)', borderColor: 'rgba(107,114,128,.2)', bg: 'rgba(107,114,128,.08)', title: 'Ignorer le conflit', subtitle: 'Marquer comme vu sans modifier les données' },
-                  ].map((item, i) => (
-                    <button key={i} onClick={() => resolveConflict(item.action)} disabled={resolvingConflict} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 16, borderRadius: 14, border: `1px solid ${item.borderColor}`, background: item.bg, color: item.color, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-                      <item.icon size={20} />
-                      <div>
-                        <p style={{ fontSize: 14, fontWeight: 700, margin: '0 0 4px 0' }}>{item.title}</p>
-                        <p style={{ fontSize: 12, opacity: .8, margin: 0 }}>{item.subtitle}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
+          <ConflitAbsenceModal
+            idPrefix="absences-conflit"
+            absence={selectedConflictData.absence}
+            employee={selectedConflictData.absence.employees}
+            attendance={selectedConflictData.attendance}
+            attendanceLoading={selectedConflictData.attendanceLoading}
+            attendanceError={selectedConflictData.attendanceError}
+            note={conflictNote}
+            onNoteChange={setConflictNote}
+            resolving={resolvingConflict}
+            onResolve={resolveConflict}
+            onClose={closeConflictModal}
+          />
         )}
 
         {/* ═══ VISUALISEUR DOCUMENT ═══ */}

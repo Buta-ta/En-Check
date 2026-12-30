@@ -24,6 +24,7 @@ import BeninSvg from './BeninSvg'
 import DrapeauPays from './paie/DrapeauPays'
 import './FicheEmployeurModal.css'
 import CouvertureAmoEnMasse from './CouvertureAmoEnMasse'
+import ConventionProfilEntreprise from './ConventionProfilEntreprise'
 import './AmoFiche.css'
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -34,6 +35,8 @@ import './AmoFiche.css'
    ═══════════════════════════════════════════════════════════════════════════ */
 
 const DEVISES_SUGGEREES = ['XOF', 'XAF', 'EUR', 'USD', 'CAD', 'GNF', 'MGA', 'CDF']
+const SECTEURS_EXEMPLES = ['Commerce', 'Agriculture', 'Bâtiment et travaux publics', 'Transport et logistique', 'Manutention portuaire', 'Presse', 'Santé', 'Éducation', 'Hôtellerie et restauration', 'Informatique et numérique', 'Banque', 'Assurance', 'Industrie', 'Services']
+
 const FORMES_JURIDIQUES_SUGGEREES = [
   'SARL', 'SA', 'SAS', 'EURL', 'SUCCURSALE', 'GIE', 'ENTREPRISE INDIVIDUELLE',
 ]
@@ -53,6 +56,8 @@ export default function FicheEmployeurModal({
 
   const [activeTab, setActiveTab] = useState(champInitial === 'cnps_employeur' ? 'legal_bj' : 'identite')
   const [saving, setSaving] = useState(false)
+  const [secteursOuverts, setSecteursOuverts] = useState(false)
+  const [secteurModifie, setSecteurModifie] = useState(false)
   useEffect(() => { if (saving && onOperationStart) return onOperationStart() }, [saving, onOperationStart])
   const [confirmerNumeroCnss, setConfirmerNumeroCnss] = useState(false)
   const [photoFile, setPhotoFile] = useState(null)
@@ -63,6 +68,7 @@ export default function FicheEmployeurModal({
     id: entreprise?.id || '',
     name: entreprise?.name || '',
     code: entreprise?.code || '',
+    sector: entreprise?.sector || '',
     pays: entreprise?.country_code || '',
     devise: entreprise?.devise || entreprise?.currency || '',
     timezone: entreprise?.timezone || '',
@@ -167,6 +173,7 @@ export default function FicheEmployeurModal({
 
       const payload = {
         name: formData.name.trim() || null,
+        ...(secteurModifie ? { sector: formData.sector.trim() || null } : {}),
         code: formData.code.trim() || null,
         country_code: formData.pays.trim() || null,
         currency: formData.devise.trim() || null,
@@ -378,10 +385,13 @@ export default function FicheEmployeurModal({
                       3. Légal Bénin
                     </button>
                   )}
+                  {!isCreate && <button type="button" role="tab" aria-selected={activeTab === 'conventions'} className={`fiche-v2-tab-btn${activeTab === 'conventions' ? ' is-active' : ''}`} onClick={() => setActiveTab('conventions')}><FileText size={14} aria-hidden="true" /> Conventions</button>}
                   {isBJ && !isCreate && <button type="button" role="tab" aria-selected={activeTab === 'amo'} className={`fiche-v2-tab-btn${activeTab === 'amo' ? ' is-active' : ''}`} onClick={() => setActiveTab('amo')}><BeninSvg hauteur={14} className="fiche-v2-tab-benin" aria-hidden="true" /> AMO salariés</button>}
                 </div>
 
                 {isBJ && !isCreate && activeTab === 'amo' && <section className="amo-fiche" aria-label="Gestion collective AMO"><div className="amo-fiche-drapeau"><DrapeauPays code="BJ" largeur={30} /><span>BÉNIN · FICHE PAYS</span></div><div className="amo-fiche-contenu"><p className="amo-fiche-alerte">Les nouvelles saisies créent des versions datées. Les couvertures antérieures à la première observation peuvent être inconnues ; vérifiez les périodes avant toute modification. Les bulletins établis ne sont pas modifiés.</p><fieldset disabled={!canEdit} onKeyDown={e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault() }} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}><CouvertureAmoEnMasse entrepriseId={entreprise.id} /></fieldset></div></section>}
+
+                {!isCreate && activeTab === 'conventions' && <ConventionProfilEntreprise key={entreprise.id} enterpriseId={entreprise.id} countryCode={entreprise.country_code} sector={entreprise.sector} legacyName={entreprise.convention_collective} canEdit={canEdit} />}
 
                 {/* ONGLET 1 : IDENTITÉ (10 champs, 2 colonnes de 5) */}
                 {activeTab === 'identite' && (
@@ -424,6 +434,20 @@ export default function FicheEmployeurModal({
                           onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                           placeholder="Ex: EMP-001"
                         />
+                      </div>
+                      <div className="fiche-v2-field fiche-employeur-secteur" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSecteursOuverts(false) }}>
+                        <label htmlFor="fiche-employeur-secteur"><Building2 size={13} strokeWidth={2} /> Secteur d’activité</label>
+                        <input id="fiche-employeur-secteur" type="text" disabled={!canEdit} value={formData.sector}
+                          placeholder="Ex. : commerce, presse, agriculture…" autoComplete="off"
+                          aria-expanded={secteursOuverts} aria-controls="fiche-employeur-secteurs-exemples"
+                          onFocus={() => setSecteursOuverts(true)} onClick={() => setSecteursOuverts(true)}
+                          onKeyDown={(event) => { if (event.key === 'Escape') setSecteursOuverts(false) }}
+                          onChange={(event) => { setFormData({ ...formData, sector: event.target.value }); setSecteurModifie(true); setSecteursOuverts(true) }} />
+                        <small>Choisissez un exemple ou saisissez votre activité. Enregistrez pour actualiser les pistes de conventions.</small>
+                        {secteursOuverts && canEdit && <div id="fiche-employeur-secteurs-exemples" className="fiche-employeur-secteurs-exemples" aria-label="Exemples de secteurs">
+                          <strong>Exemples de secteurs</strong>
+                          <div>{SECTEURS_EXEMPLES.map((secteur) => <button key={secteur} type="button" onClick={() => { setFormData({ ...formData, sector: secteur }); setSecteurModifie(true); setSecteursOuverts(false) }}>{secteur}</button>)}</div>
+                        </div>}
                       </div>
                       <div className="fiche-v2-field">
                         <label>
@@ -884,7 +908,7 @@ export default function FicheEmployeurModal({
               >
                 Annuler
               </button>
-              {canEdit && activeTab !== 'amo' && (
+              {canEdit && activeTab !== 'amo' && activeTab !== 'conventions' && (
                 <button
                   type="submit"
                   className="fiche-v2-btn-save"

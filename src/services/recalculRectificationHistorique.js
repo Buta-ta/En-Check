@@ -1,4 +1,5 @@
 import { elementsPaieHistoriques, photographierElementsPaie } from '../lib/elementsPaieHistorique'
+import { correctionsTempsHistoriques } from '../lib/variablesPaieTemps'
 import { supabase } from '../lib/supabase'
 import { profilAvecRemunerationHistorique } from '../lib/remunerationHistorique'
 import { enrichirBulletinCnss } from '../lib/enrichirBulletinCnss'
@@ -31,7 +32,7 @@ export async function recalculerRectificationHistorique({ protection, employeeId
       historique: contexte.historiqueHC, countryCode: source.countryCode, seuils: source.seuilsPointage }),
   )
   const historiques = elementsPaieHistoriques(original)
-  const argumentsHistoriques = { ...argsCalcul, ...(historiques || {}), profile, enCheckData }
+  const argumentsHistoriques = { ...argsCalcul, ...(historiques || {}), profile, enCheckData, correctionsTemps: correctionsTempsHistoriques(original) }
   const slip = await PayrollService.buildPayrollSlip(argumentsHistoriques)
   if (historiques) slip.elementsPaieSnapshot = photographierElementsPaie(historiques)
   else slip.elementsPaieHistoriqueNonEtabli = true

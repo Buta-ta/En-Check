@@ -42,6 +42,7 @@ import jsPDF from 'jspdf'
 import { texteImprimable } from '../utils/textePdf'
 import 'jspdf-autotable'
 import { provenanceBulletin } from '../lib/provenanceBulletin'
+import { appliquerCorrectionsTemps } from '../lib/variablesPaieTemps'
 
 class PayrollService {
   static getDefaultPayrollSettings() {
@@ -478,6 +479,16 @@ class PayrollService {
 
   static async getPayrollBonuses(enterpriseId, periodStart, periodEnd, employeeId = null, { strict = false } = {}) {
     try {
+      if (strict) {
+        const lignes = await lireSourcePaie({ enterpriseId, construireRequete: () => {
+          let q = db().from('payroll_bonuses').select('*, employees (id, first_name, last_name, matricule), allowance_types (id, code, name, category)', { count: 'exact' })
+            .eq('enterprise_id', enterpriseId).eq('period_start', periodStart).eq('period_end', periodEnd)
+          if (employeeId) q = q.eq('employee_id', employeeId)
+          return q.order('id')
+        } })
+        if (lignes.some(l => l.period_start !== periodStart || l.period_end !== periodEnd || !l.employee_id || (employeeId && l.employee_id !== employeeId))) throw new Error('Périmètre incohérent')
+        return lignes
+      }
       let query = db()
         .from('payroll_bonuses')
         .select(`
@@ -753,6 +764,16 @@ class PayrollService {
 
   static async getPayrollDeductions(enterpriseId, periodStart, periodEnd, employeeId = null, { strict = false } = {}) {
     try {
+      if (strict) {
+        const lignes = await lireSourcePaie({ enterpriseId, construireRequete: () => {
+          let q = db().from('payroll_deductions').select('*, employees (id, first_name, last_name, matricule), deduction_types (id, code, name, category)', { count: 'exact' })
+            .eq('enterprise_id', enterpriseId).eq('period_start', periodStart).eq('period_end', periodEnd)
+          if (employeeId) q = q.eq('employee_id', employeeId)
+          return q.order('id')
+        } })
+        if (lignes.some(l => l.period_start !== periodStart || l.period_end !== periodEnd || !l.employee_id || (employeeId && l.employee_id !== employeeId))) throw new Error('Périmètre incohérent')
+        return lignes
+      }
       let query = db()
         .from('payroll_deductions')
         .select(`
@@ -1791,6 +1812,7 @@ class PayrollService {
     periodBonuses = [],
     recurringDeductions = [],
     periodDeductions = [],
+    correctionsTemps = [],
     /*  🚧 ROUND 187 — LE RAPPEL DE LA PÉRIODE PRÉCÉDENTE.
         ⚠️ `soldeSemainePrecedente` porte ce que le bulletin du mois dernier
            n'a pas pu trancher : les heures sup d'une semaine à cheval. Il est
@@ -1807,6 +1829,9 @@ class PayrollService {
         marquée provisoire — une double clôture est un double paiement. */
     cloturePrecedente = null,
   }) {
+    // Refus hors du catch fiscal : une correction invalide ne doit jamais
+    // produire un bulletin de secours qui ignorerait silencieusement le choix.
+    enCheckData = appliquerCorrectionsTemps(enCheckData, correctionsTemps, { salaryType: profile?.salary_type || 'monthly', deductAbsence: settings?.deduct_absence, includeOvertime: settings?.include_overtime_in_payroll, periodStart, periodEnd })
     // Une inéligibilité déclarée ne prouve pas que des heures réellement
     // travaillées sont gratuites. En présence d'heures supplémentaires,
     // refuser ce calcul jusqu'à vérification au lieu de les écarter.

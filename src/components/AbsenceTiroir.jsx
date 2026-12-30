@@ -162,18 +162,16 @@ export default function AbsenceTiroir({
         </div>
 
         {/* ─── Soldes ─── */}
-        <div style={bloc}>
-          <p style={titre}>Solde de congés payés</p>
-          {absence.reason !== 'conge' ? (
-            <p style={{ margin: 0, fontSize: 13, color: theme.texteDoux }}>
-              Non applicable : cette absence n’est pas de type « Congé payé ».
+        {absence.reason === 'conge' && <div style={bloc}>
+          <p style={titre}>Solde de congés</p>
+          {solde ? (
+            <p style={valeur}>
+              🌴 {solde.restant} j restants
             </p>
-          ) : solde ? (
-            <p style={valeur}>🌴 {solde.restant} j restants sur {solde.plafond} j</p>
           ) : (
-            <p style={{ margin: 0, fontSize: 13, color: theme.texteDoux }}>Solde non calculé</p>
+            <p style={{ margin: 0, fontSize: 13, color: theme.texteDoux }}>Solde non renseigné</p>
           )}
-        </div>
+        </div>}
 
         {/* ─── Justificatif ─── */}
         {absence.document_url ? (

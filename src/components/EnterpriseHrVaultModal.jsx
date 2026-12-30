@@ -4,6 +4,7 @@ import { ArrowRight, FileText, Inbox, RefreshCw, Upload, X } from 'lucide-react'
 import { ajouterDocumentRh, listerDocumentsEntreprise, listerDossiersRh, validerFichierRh } from '../services/employeeHrDocuments'
 import { demandesCorrectionEntreprise } from '../services/employeeProfileCorrections'
 import CorrectionInbox from './hrVault/CorrectionInbox'
+import CompanyConventions from './hrVault/CompanyConventions'
 import VaultBrowser from './hrVault/VaultBrowser'
 import { Toggle, Avatar, SearchField } from './hrVault/VaultControls'
 import DocumentLegalContext from './hrVault/DocumentLegalContext'
@@ -213,6 +214,8 @@ export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = 
 
   const shownNames = [...new Set(pending.map((request) => request.employee_name).filter(Boolean))]
   const tabNames = [['vault', 'Coffre de l’entreprise'], ['documents', 'Documents RH'], ['corrections', 'Demandes de correction']]
+  // Activation seulement après migration, tests Storage et revue de sécurité.
+  if (import.meta.env.VITE_CONVENTIONS_DOCUMENTS === 'true') tabNames.push(['conventions', 'Conventions'])
 
   return createPortal(
     <div className="hrv-layer" ref={layer} onClick={(event) => { if (event.target === event.currentTarget) close() }}>
@@ -225,7 +228,7 @@ export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = 
           {tabNames.map(([value, label], index) => <button type="button" role="tab" id={`${id}-${value}-tab`} aria-controls={`${id}-${value}-panel`} aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} disabled={saving} key={value} onClick={() => setTab(value)} onKeyDown={(event) => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
             event.preventDefault()
-            const next = event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (index + (event.key === 'ArrowRight' ? 1 : 2)) % 3
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabNames.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : tabNames.length - 1)) % tabNames.length
             setTab(tabNames[next][0])
             event.currentTarget.parentElement.children[next].focus()
           }}>{label}{value === 'corrections' && pending.length > 0 && <span className="hrv-badge">{pending.length} à traiter</span>}</button>)}
@@ -282,13 +285,14 @@ export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = 
           <div role="tabpanel" id={`${id}-vault-panel`} aria-labelledby={`${id}-vault-tab`} hidden={tab !== 'vault'}>
             <VaultBrowser enterpriseCountryCode={enterpriseCountryCode} initialEmployeeId={initialEmployeeId} documents={documents} folders={configuredFolders} people={people} enterpriseId={enterpriseId} adminId={adminId} loading={documentsLoading} error={documentsError} onRefresh={loadDocuments} onRefreshFolders={loadFolders} onAdd={() => setTab('documents')} busy={saving} onBusy={setBusy} canWrite={canWrite} canDelete={canDelete} onFeedback={setFeedback} />
           </div>
+          {tab === 'conventions' && <div role="tabpanel" id={`${id}-conventions-panel`} aria-labelledby={`${id}-conventions-tab`}><CompanyConventions key={`${enterpriseId}:${adminId}`} enterpriseId={enterpriseId} adminId={adminId} canWrite={canWrite && !contextLoading && !contextError} busy={saving} onBusy={setBusy} /></div>}
           <div role="tabpanel" id={`${id}-corrections-panel`} aria-labelledby={`${id}-corrections-tab`} hidden={tab !== 'corrections'}>
             <CorrectionInbox requests={requests} people={people} loading={correctionsLoading} error={correctionsError} onRefresh={loadCorrections} canWrite={canWrite} busy={saving} onBusy={setBusy} onFeedback={setFeedback} />
           </div>
 
         </div>
         <footer className="hrv-footer">
-          <p aria-live="polite">{saving ? progress || 'Traitement…' : tab === 'documents' ? `${files.length} document${files.length > 1 ? 's' : ''} · ${selectedPeople.length} destinataire${selectedPeople.length > 1 ? 's' : ''}` : tab === 'vault' ? 'Coffre privé de l’entreprise' : `${pending.length} demande${pending.length > 1 ? 's' : ''} en attente · Tous les employés`}</p>
+          <p aria-live="polite">{saving ? progress || 'Traitement…' : tab === 'documents' ? `${files.length} document${files.length > 1 ? 's' : ''} · ${selectedPeople.length} destinataire${selectedPeople.length > 1 ? 's' : ''}` : tab === 'vault' ? 'Coffre privé de l’entreprise' : tab === 'conventions' ? 'Pièces privées de l’entreprise · aucune modification de la paie' : `${pending.length} demande${pending.length > 1 ? 's' : ''} en attente · Tous les employés`}</p>
           <button type="button" onClick={close} disabled={saving}>{tab === 'documents' ? 'Annuler' : 'Fermer'}</button>
           {tab === 'documents' && <button type="submit" form={`${id}-send`} className="hrv-primary" disabled={saving || !canWrite || !adminId || contextLoading || Boolean(contextError) || !files.length || !selectedPeople.length}><Upload size={16} aria-hidden="true" />{saving ? 'Envoi en cours…' : `Envoyer à ${selectedPeople.length} personne${selectedPeople.length > 1 ? 's' : ''}`}</button>}
         </footer>

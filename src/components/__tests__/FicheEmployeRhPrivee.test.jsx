@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], filters: [], selects: [], errors: [], successes: [], writeResult: true, legalWriteResult: true, emp: null, referenceRead: null, employeeReadError: null, enterpriseReadError: null, enterpriseRead: null, protectionError: null, docs: [], folders: [], docError: false, teams: [], teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [] }))
+const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], filters: [], selects: [], errors: [], successes: [], writeResult: true, legalWriteResult: true, emp: null, referenceRead: null, employeeReadError: null, enterpriseReadError: null, enterpriseRead: null, protectionError: null, docs: [], folders: [], docError: false, teams: [], teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [], profilPaie: null, profilPaieError: null, profilWriteResult: true }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(msg => m.successes.push(msg)), error: vi.fn(msg => m.errors.push(msg)) } }))
 vi.mock('../../lib/supabase', () => ({ supabase: {
@@ -42,10 +42,11 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     const q = { select: value => { selection = value || ''; m.selects.push(selection); return q }, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, lte: () => q, gte: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
       maybeSingle: () => Promise.resolve({
         data: updated
-          ? ((legal ? m.legalWriteResult : m.writeResult) ? { id: 'p1' } : null)
+          ? ((table === 'employee_payroll_profiles' ? m.profilWriteResult : legal ? m.legalWriteResult : m.writeResult) ? { id: 'p1' } : null)
           : table === 'enterprises' ? m.enterpriseRead
+            : table === 'employee_payroll_profiles' ? m.profilPaie
             : selection === 'id, hire_date, date_depart_effectif, cnps_number' ? (m.referenceRead || m.emp) : m.emp,
-        error: updated ? null : table === 'enterprises' ? m.enterpriseReadError : m.employeeReadError,
+        error: updated ? null : table === 'enterprises' ? m.enterpriseReadError : table === 'employee_payroll_profiles' ? m.profilPaieError : m.employeeReadError,
       }),
       then: resolve => Promise.resolve({ data: table === 'enterprises' && m.enterpriseRead ? [m.enterpriseRead] : [], error: null }).then(resolve) }
     return q
@@ -57,6 +58,7 @@ vi.mock('../equipes/EquipesVue', () => ({ default: function EquipesSimulees({ en
   const [ouverte, ouvrir] = React.useState(false)
   return <div>ÉQUIPES {enterpriseId} {employes.length}<button onClick={() => ouvrir(true)}>Ouvrir équipe</button>{ouverte && <div className="eqm-voile"><button aria-label="Fermer" onClick={() => ouvrir(false)}>Fermer équipe</button></div>}</div>
 } }))
+vi.mock('../../pages/AccidentsTravail', () => ({ default: ({ entrepriseInitiale, salarieInitial, onClose }) => <div role="dialog" aria-label="Accident">Accident {entrepriseInitiale} {salarieInitial}<button onClick={onClose}>Fermer accident</button></div> }))
 vi.mock('../BadgeEmploye', () => ({ default: () => null }))
 vi.mock('../organigramme/RattachementPanneau', () => ({ default: () => null }))
 vi.mock('../organigramme/OrganigrammeModal', () => ({ default: () => null }))
@@ -84,7 +86,7 @@ function change(el, value) {
 }
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  m.emp = employee; m.referenceRead = null; m.employeeReadError = null; m.enterpriseReadError = null; m.enterpriseRead = enterprise; m.protectionError = null; m.dateActuelle = dateBureau(); m.calls = []; m.updates = []; m.inserted = []; m.filters = []; m.selects = []; m.errors = []; m.successes = []; m.writeResult = true; m.legalWriteResult = true; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
+  m.emp = employee; m.profilWriteResult = true; m.profilPaie = { id: 'profil-inactif', is_active: false }; m.profilPaieError = null; m.referenceRead = null; m.employeeReadError = null; m.enterpriseReadError = null; m.enterpriseRead = enterprise; m.protectionError = null; m.dateActuelle = dateBureau(); m.calls = []; m.updates = []; m.inserted = []; m.filters = []; m.selects = []; m.errors = []; m.successes = []; m.writeResult = true; m.legalWriteResult = true; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
   node = document.createElement('div'); document.body.append(node); root = createRoot(node)
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove(); localStorage.removeItem('admin'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
@@ -688,5 +690,103 @@ describe('fiche salarié : rémunération de référence', () => {
     await click('Enregistrer')
     expect(m.errors.some(x => x.includes('fiche ont changé'))).toBe(true)
     expect(m.successes).toHaveLength(0)
+  })
+})
+
+
+describe('préparation de la paie dans la fiche', () => {
+  const complete = { ...employee, date_of_birth: '1990-01-01', nationality: 'BJ', cnps_number: '123', salary_type: 'monthly', salaire_base: 200000, hourly_rate: null, daily_rate: null }
+  const profil = { id: 'pp1', is_active: true, payment_method: 'especes', payment_frequency: 'monthly', overtime_eligible: true }
+  it('montre les points contrôlés mais ne promet jamais un bulletin prêt', async () => {
+    m.emp = complete; m.profilPaie = profil
+    await render(); await click('Complétude & Pré-paie')
+    expect(node.textContent).toContain('100%')
+    expect(node.textContent).toContain('Les points de la fiche contrôlés ici sont renseignés')
+    expect(node.textContent).toContain('ni les paramètres de l’entreprise')
+    expect(node.textContent).not.toContain('le bulletin de paie peut être généré')
+  })
+  it('repère un montant absent même si le salaire mensuel historique existe', async () => {
+    m.emp = { ...complete, salary_type: 'hourly' }; m.profilPaie = { ...profil, overtime_eligible: null, payment_frequency: 'biweekly' }
+    await render(); await click('Complétude & Pré-paie')
+    expect(node.textContent).not.toContain('100%')
+    expect(node.textContent).toContain('Mode et montant de rémunération')
+    expect(node.textContent).toContain('Éligibilité aux heures supplémentaires')
+    expect(node.textContent).toContain('Fréquence de paiement')
+    await click('Ouvrir')
+    expect(node.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain('Paie & Paiement')
+  })
+  it('ne transforme pas une lecture de profil inaccessible ou absent en 100 %', async () => {
+    m.emp = complete; m.profilPaieError = new Error('interdit')
+    await render(); await click('Complétude & Pré-paie')
+    expect(node.textContent).toContain('Lecture des réglages de paie impossible')
+    expect(node.textContent).not.toContain('100%')
+  })
+  it('ne présente pas les contrôles béninois comme des règles pour un autre pays', async () => {
+    const ent = { ...enterprise, country_code: 'CG' }; m.enterpriseRead = ent; m.emp = { ...complete, enterprises: ent }; m.profilPaie = profil
+    await act(async () => root.render(<FicheEmployeModal employee={m.emp} entreprises={[ent]} onClose={vi.fn()} />)); await click('Complétude & Pré-paie')
+    expect(node.textContent).toContain('Les contrôles propres à ce pays ne sont pas encore disponibles')
+    expect(node.textContent).not.toContain('100%')
+  })
+})
+
+
+describe('enregistrement commun et accès accident', () => {
+  it('conserve les réglages en changeant d’onglet et les enregistre avec la fiche', async () => {
+    m.profilPaie = { id: 'profil-1', is_active: true, payment_method: 'especes' }
+    const fermer = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={fermer} />))
+    await click('Paie & Paiement')
+    await vi.waitFor(() => expect(node.textContent).toContain('Mode de paiement'))
+    expect(node.textContent).not.toContain('Enregistrer les réglages de paie')
+    const select = [...node.querySelectorAll('select')].find(e => e.parentElement.textContent.includes('Mode de paiement'))
+    await act(async () => change(select, 'cheque'))
+    await click('Identité')
+    expect(m.updates.some(p => p.payment_method === 'cheque')).toBe(false)
+    await click('Enregistrer l’employé')
+    expect(m.updates.some(p => p.payment_method === 'cheque')).toBe(true)
+    expect(m.updates.some(p => p.first_name === 'Awa')).toBe(true)
+    expect(fermer).toHaveBeenCalled()
+  })
+  it('ne touche pas aux réglages si la fiche principale est refusée', async () => {
+    m.profilPaie = { id: 'profil-1', is_active: true, payment_method: 'especes' }
+    m.writeResult = false
+    const fermer = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={fermer} />))
+    await click('Paie & Paiement')
+    await vi.waitFor(() => expect(node.textContent).toContain('Mode de paiement'))
+    const select = [...node.querySelectorAll('select')].find(e => e.parentElement.textContent.includes('Mode de paiement'))
+    await act(async () => change(select, 'cheque'))
+    await click('Enregistrer l’employé')
+    expect(m.updates.some(p => p.payment_method === 'cheque')).toBe(false)
+    expect(select.value).toBe('cheque')
+    expect(fermer).not.toHaveBeenCalled()
+  })
+  it('garde la fiche ouverte et signale une sauvegarde partielle si le profil change', async () => {
+    m.profilPaie = { id: 'profil-1', is_active: true, payment_method: 'especes' }
+    m.profilWriteResult = false
+    const fermer = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={fermer} />))
+    await click('Paie & Paiement')
+    await vi.waitFor(() => expect(node.textContent).toContain('Mode de paiement'))
+    const select = [...node.querySelectorAll('select')].find(e => e.parentElement.textContent.includes('Mode de paiement'))
+    await act(async () => change(select, 'cheque'))
+    await click('Enregistrer l’employé')
+    expect(m.updates.some(p => p.first_name === 'Awa')).toBe(true)
+    expect(m.errors.join(' ')).toContain('fiche principale est enregistrée')
+    expect(node.textContent).toContain('Le profil a changé')
+    expect(fermer).not.toHaveBeenCalled()
+    expect(select.value).toBe('cheque')
+  })
+  it('ouvre le registre pour le salarié sans fermer ni effacer sa fiche', async () => {
+    const fermer = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={fermer} />))
+    const bouton = node.querySelector('button[aria-label="Déclarer un accident du travail"]')
+    expect(bouton.textContent).toBe('')
+    expect(bouton.closest('footer')).toBeTruthy()
+    await act(async () => bouton.click())
+    await vi.waitFor(() => expect(node.textContent).toContain('Accident e1 p1'))
+    expect(fermer).not.toHaveBeenCalled()
+    await click('Fermer accident')
+    expect(node.querySelector('button[aria-label="Déclarer un accident du travail"]')).toBeTruthy()
   })
 })

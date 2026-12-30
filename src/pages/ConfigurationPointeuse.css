@@ -1528,6 +1528,10 @@
   width: min(500px, 100%);
 }
 
+.cp-fenetre--large {
+  width: min(900px, 100%);
+}
+
 @keyframes cp-fenetre {
   from { opacity: 0; transform: translateY(8px) scale(0.99); }
   to { opacity: 1; transform: none; }
@@ -2316,6 +2320,127 @@
   .cp-bornes-tableau th,
   .cp-bornes-tableau td { padding: 8px 9px; }
 }
+
+/* ═══ Produits : deux cartes, fenêtre de la borne — maquette
+   mockups/configuration-pointeuse-produits.png et fenetre-borne-pointage.png ═══ */
+.cp-produits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+  margin-top: 8px;
+}
+.cp-produit {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 2.5px solid var(--charte-encre);
+  border-radius: 18px;
+  background: var(--cp-carte);
+  color: var(--charte-encre);
+  box-shadow: 6px 6px 0 0 var(--charte-encre);
+}
+.cp-produit-image {
+  width: 100%;
+  height: 170px;
+  object-fit: contain;
+  border: 2px solid var(--charte-encre);
+  border-radius: 14px;
+  background: var(--cp-coton-doux);
+}
+.cp-produit-titre { margin: 0; font-size: 20px; font-weight: 900; }
+.cp-produit-texte { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+.cp-produit-chiffre { margin: 8px 0 0; font-size: 13px; font-weight: 700; }
+.cp-produit .cp-bouton,
+.cp-produit .cp-bouton-creux { align-self: flex-start; margin-top: auto; }
+.cp-fenetre-image {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  margin-bottom: 14px;
+  border: 2px solid var(--charte-encre);
+  border-radius: 14px;
+  background: var(--cp-coton-doux);
+}
+
+/* Poste de pointage dans sa fenêtre : peu de texte, les gestes d'abord. */
+.cp-poste-fenetre { display: flex; flex-direction: column; gap: 12px; }
+.cp-poste-fenetre .cp-code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.cp-produit-gestes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+
+/* ═══ En-tête : titre penché, son trait, pastille d'état — maquettes
+   mockups/entete-pointeuse-v2-A.png et entete-pointeuse-pastille-*.png ═══ */
+.cp-titre--penche {
+  display: inline-block;
+  position: relative;
+  transform: rotate(-3deg);
+  transform-origin: left bottom;
+  padding-bottom: 9px;
+}
+.cp-titre--penche::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 6px;
+  bottom: 0;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--charte-encre);
+}
+.cp-borne-icone {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 2.5px solid var(--charte-encre);
+  border-radius: 12px;
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: 3px 3px 0 0 var(--charte-aplat);
+}
+.cp-etat {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 16px 5px 6px;
+  border: 2.5px solid var(--charte-encre);
+  border-radius: 999px;
+  background: var(--cp-carte);
+  color: var(--charte-encre);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 3px 3px 0 0 var(--charte-encre);
+}
+.cp-etat-icone {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--charte-encre);
+  border-radius: 10px;
+  background: var(--charte-surface);
+  position: relative;
+}
+.cp-etat-voyants {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  display: flex;
+  gap: 2px;
+}
+.cp-etat-voyant {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--charte-encre);
+  background: var(--cp-neutre);
+}
+.cp-etat-voyant[data-allume='oui'] { background: var(--cp-ok); }
+.cp-etat[data-etat='partielle'] .cp-etat-icone { color: var(--cp-ocre); }
+.cp-etat[data-etat='en-ligne'] .cp-etat-icone { color: var(--cp-ok); }
+.cp-etat[data-etat='hors-ligne'] .cp-etat-icone,
+.cp-etat[data-etat='aucune'] .cp-etat-icone { color: var(--cp-alerte); }
 
 /* ═══════════════════════════════════════════════════════════
    LES BORNES AUTORISÉES — la gestion du parc, en peau brut adouci

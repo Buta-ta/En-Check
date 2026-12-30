@@ -28,7 +28,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, BellRing, Check, Clock4, History, Info, Lock, ShieldCheck,
+  ArrowLeft, BellRing, Check, Clock4, History, Info, Lock, ShieldCheck, Gauge,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -43,6 +43,7 @@ import CouverturePays from '../components/CouverturePays'
 import ErreurAffichee from '../components/ErreurAffichee'
 import FicheEmployeurModal from '../components/FicheEmployeurModal'
 import PreferenceVoyantsModal from '../components/PreferenceVoyantsModal'
+import TempsDeTravailModale from '../components/TempsDeTravailModale'
 import ReglageGeneralRetraiteEntreprise from '../components/ReglageGeneralRetraiteEntreprise'
 import {
   REGLES_AFFICHEES,
@@ -155,6 +156,8 @@ export default function MonEntreprise() {
   const [enCours, setEnCours] = useState(false)
   const [showFicheEmployeur, setShowFicheEmployeur] = useState(false)
   const [showPreferenceVoyants, setShowPreferenceVoyants] = useState(false)
+  const ouvrirTempsTravailDepuisAlerte = searchParams.get('ouvrir') === 'temps-travail'
+  const [showTempsTravail, setShowTempsTravail] = useState(ouvrirTempsTravailDepuisAlerte)
 
   /*  LES NOMS D'ONGLETS — la barre les APPLIQUE ; cette page n'a plus de
       réglage à eux (le crayon vit dans la barre, au survol de l'onglet),
@@ -475,6 +478,15 @@ export default function MonEntreprise() {
             <button type="button" className="me-bouton me-bouton--discret me-bouton--voyants" onClick={() => setShowPreferenceVoyants(true)} aria-label="Régler les voyants de notifications">
               <BellRing size={15} aria-hidden="true" />
               <span>Voyants</span>
+            </button>
+            <button
+              type="button"
+              className="me-bouton me-bouton--discret"
+              onClick={() => setShowTempsTravail(true)}
+              aria-label="Ouvrir les règles de temps de travail"
+            >
+              <Gauge size={15} aria-hidden="true" />
+              <span>Temps de travail</span>
             </button>
             <button
               type="button"
@@ -859,6 +871,13 @@ export default function MonEntreprise() {
     </main>
 
     {showPreferenceVoyants && <PreferenceVoyantsModal adminId={admin.id} onClose={() => setShowPreferenceVoyants(false)} />}
+    {showTempsTravail && entrepriseId && (
+      <TempsDeTravailModale
+        entrepriseId={entrepriseId}
+        nomEntreprise={entreprise?.name || ''}
+        onClose={() => setShowTempsTravail(false)}
+      />
+    )}
     {showFicheEmployeur && entreprise && (
       <FicheEmployeurModal
         entreprise={entreprise}

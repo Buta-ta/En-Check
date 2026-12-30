@@ -64,8 +64,10 @@ import EnCheckBrandMark from './EnCheckBrandMark'
 import { KenteWovenTapestrySvg } from './AfroCulturalSvg'
 import PhotoSignee from './PhotoSignee'
 import { formaterHeureLocale } from '../utils/timezoneUtils'
+import { findNextPendingConflict } from '../services/attendanceConflicts'
 import { initialesDepuisNom } from '../utils/initiales'
 import { estPauseReelleEffectuee, formaterTempsPauseEnDirect } from '../services/pausesService'
+import ConflitAbsenceModal from './ConflitAbsenceModal'
 import { brutEstime, secondesTravaillees, sessionEnDirect } from '../services/estimationBrut'
 import {
   loadRemoteDashboardPreferences,
@@ -86,11 +88,9 @@ const formatName = (person) => {
   return name || 'Employé'
 }
 
-const formatDate = (date) => {
-  if (!date) return ''
-  const parsed = new Date(date)
-  if (Number.isNaN(parsed.getTime())) return ''
-  return parsed.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+const pointageDuConflit = (conflict) => {
+  const pointages = conflict?.attendances
+  return (Array.isArray(pointages) ? pointages[0] : pointages) || null
 }
 
 const readDashboardWidgetLayout = (storageKey, availableIds, fallbackIds) => {
@@ -238,6 +238,18 @@ export default function DashboardExperience({
   const lateCount = Number(stats?.retardsToday) || 0
   const forgottenExits = Number(stats?.oublisSortie) || 0
   const conflictCount = conflictsPending.length || Number(stats?.conflitsPending) || 0
+  const nextConflict = findNextPendingConflict(
+    conflictsPending,
+    conflictsPending.map((conflict) => conflict.absences).filter(Boolean),
+  )
+  const openNextPendingConflict = () => {
+    if (!canManageConflict || !nextConflict || !openConflictModal) return
+    openConflictModal(nextConflict.conflict)
+  }
+  const selectedConflictAttendance = pointageDuConflit(selectedConflict)
+  const selectedConflictAbsence = Array.isArray(selectedConflict?.absences)
+    ? selectedConflict.absences[0]
+    : selectedConflict?.absences
   // « Absent » n'apparaît qu'après la fin du poste (heure locale de
   // l'entreprise, seuil auto_close_time sinon 18 h) : avant, un salarié
   // sans pointage est « pas encore pointé », pas une accusation.
@@ -917,14 +929,32 @@ export default function DashboardExperience({
             )}
 
             {conflictCount > 0 && (
-              <div className="dashboard-alert-banner">
-                <ShieldCheck size={18} />
-                <div className="dashboard-alert-banner-copy">
-                  <strong>{conflictCount} conflit{conflictCount > 1 ? 's' : ''} pointage / absence à examiner</strong>
-                  <span>Une présence a été enregistrée pendant une absence déclarée.</span>
+              <section
+                className="dashboard-alert-banner is-conflict"
+                aria-label="Conflits pointage et absence à arbitrer"
+                data-testid="dashboard-conflicts-banner"
+              >
+                <div className="dashboard-conflict-banner-seal" aria-hidden="true">
+                  <AlertTriangle size={23} />
                 </div>
-                <button type="button" onClick={() => navigate('/pointages')}>Voir les pointages</button>
-              </div>
+                <div className="dashboard-alert-banner-copy">
+                  <strong>{conflictCount} conflit{conflictCount > 1 ? 's' : ''} pointage / absence à arbitrer</strong>
+                  <span>Une présence a été pointée pendant une absence déclarée. Vérifiez les faits avant de décider.</span>
+                </div>
+                <span className="dashboard-conflict-banner-count" aria-label={`Premier conflit sur ${conflictCount}`}>
+                  1 sur {conflictCount}
+                </span>
+                <button
+                  type="button"
+                  className="dashboard-conflict-banner-action"
+                  onClick={openNextPendingConflict}
+                  disabled={!canManageConflict || !nextConflict || !openConflictModal}
+                  data-testid="dashboard-arbitrer-prochain-conflit"
+                >
+                  <span>Arbitrer le prochain conflit</span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </section>
             )}
 
             {scheduleRequestsPending.length > 0 && (
@@ -1241,44 +1271,18 @@ export default function DashboardExperience({
       )}
 
       {showConflictModal && selectedConflict && (
-        <div className="dashboard-conflict-overlay" role="presentation" onClick={() => setShowConflictModal(false)}>
-          <section className="dashboard-conflict-modal" role="dialog" aria-modal="true" aria-labelledby="dashboard-conflict-title" onClick={(event) => event.stopPropagation()}>
-            <header className="dashboard-conflict-header">
-              <div className="dashboard-conflict-heading-icon"><ShieldCheck size={21} /></div>
-              <div className="dashboard-conflict-heading-copy">
-                <h2 id="dashboard-conflict-title">Examiner le conflit</h2>
-                <p>{formatName(selectedConflict.employees)}</p>
-              </div>
-              <button type="button" className="dashboard-conflict-close" onClick={() => setShowConflictModal(false)} aria-label="Fermer"><X size={17} /></button>
-            </header>
-            <div className="dashboard-conflict-body">
-              <div className="dashboard-conflict-facts">
-                <div><span>Motif d’absence</span><strong>{selectedConflict.absences?.reason || 'Non précisé'}</strong></div>
-                <div><span>Période</span><strong>{selectedConflict.absences?.start_date ? `${formatDate(selectedConflict.absences.start_date)}${selectedConflict.absences?.end_date ? ` – ${formatDate(selectedConflict.absences.end_date)}` : ''}` : '—'}</strong></div>
-              </div>
-              <label className="dashboard-conflict-label" htmlFor="dashboard-conflict-note">Note de résolution <span>(facultatif)</span></label>
-              <textarea
-                id="dashboard-conflict-note"
-                className="dashboard-conflict-note"
-                value={conflictNote}
-                onChange={(event) => setConflictNote(event.target.value)}
-                placeholder="Ajouter un contexte pour le suivi…"
-                rows={3}
-              />
-              <div className="dashboard-conflict-actions">
-                <button type="button" className="dashboard-conflict-option is-keep" onClick={() => resolveConflict('kept_absence')} disabled={resolvingConflict}>
-                  <CheckCircle2 size={17} /><span><strong>Maintenir l’absence</strong><small>Conserver l’absence et le pointage.</small></span><ChevronRight size={15} />
-                </button>
-                <button type="button" className="dashboard-conflict-option is-cancel" onClick={() => resolveConflict('cancelled_absence')} disabled={resolvingConflict}>
-                  <CalendarOff size={17} /><span><strong>Annuler l’absence</strong><small>Le pointage est conservé, l’absence annulée.</small></span><ChevronRight size={15} />
-                </button>
-                <button type="button" className="dashboard-conflict-option is-ignore" onClick={() => resolveConflict('ignored_conflict')} disabled={resolvingConflict}>
-                  <X size={17} /><span><strong>Ignorer le conflit</strong><small>Marquer comme vu sans autre modification.</small></span><ChevronRight size={15} />
-                </button>
-              </div>
-            </div>
-          </section>
-        </div>
+        <ConflitAbsenceModal
+          idPrefix="dashboard-conflit"
+          absence={selectedConflictAbsence}
+          employee={selectedConflict.employees || selectedConflictAbsence?.employees}
+          attendance={selectedConflictAttendance}
+          attendanceError={!selectedConflictAttendance?.check_time}
+          note={conflictNote}
+          onNoteChange={setConflictNote}
+          resolving={resolvingConflict}
+          onResolve={resolveConflict}
+          onClose={() => setShowConflictModal(false)}
+        />
       )}
     </div>
   )

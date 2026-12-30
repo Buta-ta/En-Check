@@ -3,9 +3,8 @@ import { photographierElementsPaie } from '../lib/elementsPaieHistorique'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import { profilAvecRemunerationFiche } from '../lib/remunerationFiche'
 import { recalculerRectificationHistorique, joursOuvrablesPeriode, separerCalculsPaie } from '../services/recalculRectificationHistorique'
-import ModalePrimesRetenues from '../components/ModalePrimesRetenues'
 import { enrichirBulletinCnss } from '../lib/enrichirBulletinCnss'
-import { copierRemunerationProfil } from '../lib/coherenceProfilPaie'
+import ElementsPonctuelsPeriode from '../components/paie/ElementsPonctuelsPeriode'
 import PaiePayrollChart from '../components/PaiePayrollChart'
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { PaieSectionIntro } from '../components/PaieInteriorSections'
@@ -17,6 +16,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import FeatureService, { FEATURES } from '../services/featureService'
 import PayrollService from '../services/payrollService'
+import { lireCorrectionsTempsCandidat } from '../services/correctionsTempsCandidat'
 import {
   contexteHeuresComplementaires as contexteHC,
   optionsHeuresComplementaires as optionsHC,
@@ -28,7 +28,6 @@ import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
 import EncartTrousPaie from '../components/EncartTrousPaie'; import { reglagesPourTrous } from '../lib/listeTrousPaie'; import { fabriquerChargeurSoldes } from '../lib/soldesConges'
-import AlerteJourDePaiement from '../components/paie/AlerteJourDePaiement'
 import ExplicationRappelPaie from '../components/paie/ExplicationRappelPaie'
 import EtatClotureBulletin from '../components/paie/EtatClotureBulletin'
 import DetailSemainesComplementaires from '../components/paie/DetailSemainesComplementaires'
@@ -38,8 +37,8 @@ import * as XLSX from 'xlsx'
 import LeaveBalanceService from '../services/leaveBalanceService'
 import {
   ArrowLeft, ArrowRight, Wallet, Settings, Users, Eye, Save,
-  RefreshCw, Building2, Calendar, DollarSign, Briefcase, Upload,
-  CheckCircle, AlertTriangle, Download, FileSpreadsheet, Trash2,
+  RefreshCw, Building2, Calendar, DollarSign, Briefcase,
+  CheckCircle, AlertTriangle, Download, Trash2,
   HelpCircle, Info, Send, CheckCircle2, FileText, Shield, X,
   Plus, Edit, CreditCard, Smartphone, Landmark, Clock, TrendingUp,
   Gift, Minus, AlertCircle, ChevronDown, ChevronUp, Layers,
@@ -55,9 +54,6 @@ import {
   AvatarSalarie, FieldHelp, FormLabel, Badge, CategoryBadge, SearchBar,
 } from '../components/BulletinChamps'
 import { SignaturePad, SingleSignatureManager, StampManager } from '../components/BulletinSignatures'
-import {
-  AllowanceModal, DeductionModal, LoanModal, BonusModal, PeriodDeductionModal,
-} from '../components/BulletinModales'
 import { ActionPaiement, BadgePaiement } from '../components/PaiementFiche'
 import { etatPaiementExport } from '../services/paiementBulletins'
 import { usePaiementsFiches } from '../hooks/usePaiementsFiches'
@@ -80,7 +76,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
   const [ongletInterne, setOngletInterne] = useState('settings')
-  const activeTab = ongletExterne || ongletInterne
+  const ongletDemande = ongletExterne || ongletInterne
+  const activeTab = ['profiles', 'allowances', 'profils', 'primes', 'imports'].includes(ongletDemande) ? (integre ? 'preparation' : 'preview') : ongletDemande
   // Un clic interne (« Gérer » sur un employé, par exemple) doit aussi
   // déplacer l'onglet de la coque : sinon les deux barres se contredisent.
   const changerOnglet = (cle) => {
@@ -101,42 +98,14 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   const [periodStart, setPeriodStart] = useState('')
   const [periodEnd, setPeriodEnd] = useState('')
 
-  const [searchProfile, setSearchProfile] = useState('')
   const [searchPreview, setSearchPreview] = useState('')
-  const [searchAllowance, setSearchAllowance] = useState('')
 
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('')
-  const [profileForm, setProfileForm] = useState({
-    employee_id: '', salary_type: 'monthly', base_salary: '', hourly_rate: '', daily_rate: '',
-    transport_allowance: '', housing_allowance: '', fixed_bonus: '', fixed_deduction: '',
-    contract_hours_per_month: '', contract_days_per_month: '', min_guaranteed_hours: '',
-    overtime_eligible: true, payment_method: '', bank_name: '', bank_account: '',
-    iban: '', bic_swift: '', mobile_money_provider: '', mobile_money_number: '',
-    payment_frequency: 'monthly', preferred_payment_day: 28,
-  })
-
-  const [showCopyProfileModal, setShowCopyProfileModal] = useState(false)
-  const [copySourceEmployeeId, setCopySourceEmployeeId] = useState('')
-
-  const [allowanceTypes, setAllowanceTypes] = useState([])
-  const [deductionTypes, setDeductionTypes] = useState([])
-  const [selectedEmployeeAllowances, setSelectedEmployeeAllowances] = useState([])
-  const [selectedEmployeeDeductions, setSelectedEmployeeDeductions] = useState([])
   const [periodBonuses, setPeriodBonuses] = useState([])
   const [periodDeductions, setPeriodDeductions] = useState([])
 
-  const [showGestionPrimes, setShowGestionPrimes] = useState(false)
   const [showFicheRemuneration, setShowFicheRemuneration] = useState(false)
-  const [showAllowanceModal, setShowAllowanceModal] = useState(false)
-  const [showDeductionModal, setShowDeductionModal] = useState(false)
-  const [showBonusModal, setShowBonusModal] = useState(false)
-  const [showPeriodDeductionModal, setShowPeriodDeductionModal] = useState(false)
-  const [showLoanModal, setShowLoanModal] = useState(false)
-  const [editingAllowance, setEditingAllowance] = useState(null)
-  const [editingDeduction, setEditingDeduction] = useState(null)
-  const [selectedBonusEmployeeId, setSelectedBonusEmployeeId] = useState('')
-  const [selectedDeductionEmployeeId, setSelectedDeductionEmployeeId] = useState('')
-
+  const [revisionElementsPeriode, setRevisionElementsPeriode] = useState(0)
   const [showGenerateConfirm, setShowGenerateConfirm] = useState(false)
 
   const contexteRectification = useRef(null)
@@ -157,12 +126,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   const [taxConfirmation, setTaxConfirmation] = useState(null)
   const [previewRows, setPreviewRows] = useState([])
   const [loadingPreview, setLoadingPreview] = useState(false)
-
-  const [importFileName, setImportFileName] = useState('')
-  const [importPreviewRows, setImportPreviewRows] = useState([])
-  const [, setImportColumns] = useState([])
-  const [importingFile, setImportingFile] = useState(false)
-  const [savingImport, setSavingImport] = useState(false)
 
   const [sendingSlips, setSendingSlips] = useState(false)
   // Payé n'est pas envoyé : le hook tient les deux marques.
@@ -250,26 +213,18 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     }
     setSettings(enrichedSettings)
     setOvertimeSettings(loadedOvertimeSettings)
-    setAllowanceTypes(loadedAllowanceTypes)
-    setDeductionTypes(loadedDeductionTypes)
 
     await loadSentSlips(targetEnterpriseId, start, end)
 
     if (employeesData.length > 0) {
       setSelectedEmployeeId(employeesData[0].id)
-      setProfileForm(prev => ({ ...prev, employee_id: employeesData[0].id }))
     } else {
       setSelectedEmployeeId('')
     }
 
     if (loadedAllowanceTypes.length === 0 || loadedDeductionTypes.length === 0) {
       await PayrollService.initializeTypesFromTemplates(targetEnterpriseId, adminId)
-      const [freshAllowances, freshDeductions] = await Promise.all([
-        PayrollService.getAllowanceTypes(targetEnterpriseId),
-        PayrollService.getDeductionTypes(targetEnterpriseId),
-      ])
-      setAllowanceTypes(freshAllowances)
-      setDeductionTypes(freshDeductions)
+
     }
 
     await loadLeaveBalances(employeesData)
@@ -401,16 +356,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     }
   }
 
-  const loadEmployeeAllowancesAndDeductions = useCallback(async (empId) => {
-    if (!enterpriseId || !empId) return
-    const [allowances, deductions] = await Promise.all([
-      PayrollService.getEmployeeAllowances(enterpriseId, empId),
-      PayrollService.getEmployeeDeductions(enterpriseId, empId),
-    ])
-    setSelectedEmployeeAllowances(allowances)
-    setSelectedEmployeeDeductions(deductions)
-  }, [enterpriseId])
-
   const loadPeriodBonusesAndDeductions = useCallback(async () => {
     if (!enterpriseId || !periodStart || !periodEnd) return
     const [bonuses, deductions] = await Promise.all([
@@ -470,52 +415,10 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   // PROFIL EMPLOYÉ
   // ═══════════════════════════════════════════════════════════
 
-  const selectedProfile = useMemo(() => profiles.find(p => p.employee_id === selectedEmployeeId) || null, [profiles, selectedEmployeeId])
   const profilsPourPreparation = useMemo(() => profiles.map(p => {
     const emp = employees.find(e => e.id === p.employee_id)
     return { ...p, salary_type: emp?.salary_type, base_salary: emp?.salaire_base, hourly_rate: emp?.hourly_rate, daily_rate: emp?.daily_rate }
   }), [profiles, employees])
-
-  useEffect(() => {
-    if (!selectedEmployeeId) return
-    const personne = employees.find(e => e.id === selectedEmployeeId)
-    if (selectedProfile) {
-      setProfileForm({
-        employee_id: selectedProfile.employee_id || '', salary_type: personne?.salary_type || '',
-        base_salary: personne?.salaire_base ?? '', hourly_rate: personne?.hourly_rate ?? '',
-        daily_rate: personne?.daily_rate ?? '', transport_allowance: selectedProfile.transport_allowance ?? '',
-        housing_allowance: selectedProfile.housing_allowance ?? '', fixed_bonus: selectedProfile.fixed_bonus ?? '',
-        fixed_deduction: selectedProfile.fixed_deduction ?? '', contract_hours_per_month: selectedProfile.contract_hours_per_month ?? '',
-        contract_days_per_month: selectedProfile.contract_days_per_month ?? '', min_guaranteed_hours: selectedProfile.min_guaranteed_hours ?? '',
-        overtime_eligible: selectedProfile.overtime_eligible ?? true, payment_method: selectedProfile.payment_method || '',
-        bank_name: selectedProfile.bank_name || '', bank_account: selectedProfile.bank_account || '',
-        iban: selectedProfile.iban || '', bic_swift: selectedProfile.bic_swift || '',
-        mobile_money_provider: selectedProfile.mobile_money_provider || '', mobile_money_number: selectedProfile.mobile_money_number || '',
-        payment_frequency: selectedProfile.payment_frequency || 'monthly', preferred_payment_day: selectedProfile.preferred_payment_day || 28,
-      })
-    } else {
-      setProfileForm({
-        employee_id: selectedEmployeeId, salary_type: personne?.salary_type || '', base_salary: personne?.salaire_base ?? '', hourly_rate: personne?.hourly_rate ?? '', daily_rate: personne?.daily_rate ?? '',
-        transport_allowance: '', housing_allowance: '', fixed_bonus: '', fixed_deduction: '',
-        contract_hours_per_month: '', contract_days_per_month: '', min_guaranteed_hours: '', overtime_eligible: true,
-        payment_method: '', bank_name: '', bank_account: '', iban: '', bic_swift: '',
-        mobile_money_provider: '', mobile_money_number: '', payment_frequency: 'monthly', preferred_payment_day: 28,
-      })
-    }
-    loadEmployeeAllowancesAndDeductions(selectedEmployeeId)
-  }, [selectedEmployeeId, selectedProfile, employees, loadEmployeeAllowancesAndDeductions])
-
-  // ═══════════════════════════════════════════════════════════
-  // COPIE DE PROFIL
-  // ═══════════════════════════════════════════════════════════
-
-  const handleCopyProfile = () => {
-    const sourceProfile = profiles.find(p => p.employee_id === copySourceEmployeeId)
-    if (!sourceProfile) { toast.error('Profil source introuvable'); return }
-    setProfileForm(precedent => copierRemunerationProfil(sourceProfile, precedent, selectedEmployeeId))
-    setShowCopyProfileModal(false); setCopySourceEmployeeId('')
-    toast.success('Profil copié — modifiez si nécessaire puis enregistrez')
-  }
 
   // ═══════════════════════════════════════════════════════════
   // SAUVEGARDE
@@ -557,19 +460,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       if (!ok) throw new Error()
       toast.success('Paramètres de paie enregistrés')
     } catch { toast.error('Erreur sauvegarde paramètres') }
-    setSaving(false)
-  }
-
-  const handleSaveProfile = async () => {
-    if (!enterpriseId || !profileForm.employee_id) { toast.error('Sélectionnez un employé'); return }
-    setSaving(true)
-    try {
-      const ok = await PayrollService.saveEmployeePayrollProfile({ ...profileForm, enterprise_id: enterpriseId })
-      if (!ok) throw new Error()
-      const refreshed = await PayrollService.getEmployeePayrollProfiles(enterpriseId)
-      setProfiles(refreshed)
-      toast.success('Profil salarial enregistré')
-    } catch { toast.error('Erreur sauvegarde profil') }
     setSaving(false)
   }
 
@@ -641,11 +531,12 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             return Number(data)
           }
           const revisionElements = await lireRevisionElements()
-          const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([
+          const [recurringAllowances, recurringDeductions, pBonuses, pDeductions, correctionsParSalarie] = await Promise.all([
             PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd, { strict: true }),
             PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd, { strict: true }),
             PayrollService.getPayrollBonuses(enterpriseId, periodStart, periodEnd, emp.id, { strict: true }),
             PayrollService.getPayrollDeductions(enterpriseId, periodStart, periodEnd, emp.id, { strict: true }),
+            lireCorrectionsTempsCandidat(enterpriseId, periodStart, periodEnd, [emp]),
           ])
           if (await lireRevisionElements() !== revisionElements) throw new Error('Primes ou retenues modifiées pendant le calcul : recalculez.')
           const argsCalcul = {
@@ -655,6 +546,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             overtimeSettings: sourceData.overtimeSettings,
             recurringAllowances, periodBonuses: pBonuses,
             recurringDeductions, periodDeductions: pDeductions,
+            correctionsTemps: correctionsParSalarie.get(emp.id) || [],
           }
           const slip = await PayrollService.buildPayrollSlip(argsCalcul)
           slip.elementsPaieSnapshot = photographierElementsPaie(argsCalcul)
@@ -831,73 +723,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // IMPORT EXCEL
-  // ═══════════════════════════════════════════════════════════
-
-  const normalizeColumnKey = (key) => String(key || '').trim().toLowerCase().replace(/\s+/g, '_')
-
-  const handleImportFile = async (event) => {
-    const file = event.target.files?.[0]; if (!file) return
-    setImportingFile(true)
-    try {
-      const ab = await file.arrayBuffer(); const wb = XLSX.read(ab, { type: 'array' }); const ws = wb.Sheets[wb.SheetNames[0]]
-      const json = XLSX.utils.sheet_to_json(ws, { defval: '' })
-      if (!json?.length) { toast.error('Fichier vide'); setImportingFile(false); return }
-      const normalized = json.map(row => { const n = {}; Object.keys(row).forEach(k => { n[normalizeColumnKey(k)] = row[k] }); return n })
-      setImportColumns(Object.keys(normalized[0] || {}))
-      const byMatricule = {}; employees.forEach(emp => { if (emp.matricule) byMatricule[String(emp.matricule).trim().toLowerCase()] = emp })
-      const preview = normalized.map((row, i) => {
-        const matricule = String(row.matricule || row.employee_matricule || '').trim()
-        const matched = byMatricule[matricule.toLowerCase()] || null
-        const data = { ...row }; delete data.matricule; delete data.employee_matricule
-        return { rowIndex: i + 1, matricule, employee_id: matched?.id || null, employee_name: matched ? `${matched.first_name} ${matched.last_name}` : null, is_valid: !!matched, error_message: matched ? null : 'Matricule introuvable', data }
-      })
-      setImportFileName(file.name); setImportPreviewRows(preview)
-      const invalid = preview.filter(r => !r.is_valid).length
-      if (invalid > 0) toast.error(`${invalid} ligne(s) invalide(s)`); else toast.success('Fichier importé')
-    } catch (err) { console.error(err); toast.error('Erreur lecture fichier') }
-    setImportingFile(false)
-  }
-
-  const handleSaveImport = async () => {
-    if (!enterpriseId || !periodStart || !periodEnd) { toast.error('Veuillez définir la période'); return }
-    setSavingImport(true)
-    try {
-      const validRows = importPreviewRows.filter(r => r.is_valid)
-      const { data: payrollImport, error: ie } = await supabase.from('payroll_imports').insert({ enterprise_id: enterpriseId, period_start: periodStart, period_end: periodEnd, file_name: importFileName || 'import.xlsx', raw_data: importPreviewRows, imported_by: admin?.id || null }).select().single()
-      if (ie) throw ie
-      if (validRows.length > 0) {
-        const { error: re } = await supabase.from('payroll_import_rows').insert(validRows.map(row => ({ payroll_import_id: payrollImport.id, enterprise_id: enterpriseId, employee_id: row.employee_id, matricule: row.matricule, data: row.data || {}, is_valid: true, error_message: null })))
-        if (re) throw re
-      }
-      toast.success('Import enregistré'); setImportFileName(''); setImportPreviewRows([]); setImportColumns([])
-    } catch (err) { console.error(err); toast.error('Erreur enregistrement import') }
-    setSavingImport(false)
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // PRIMES & RETENUES
-  // ═══════════════════════════════════════════════════════════
-
-  const handleSaveAllowance = async (d) => { setSaving(true); try { const ok = await PayrollService.saveEmployeeAllowance({ ...d, enterprise_id: enterpriseId, created_by: admin?.id }); if (!ok) throw new Error(); await loadEmployeeAllowancesAndDeductions(selectedEmployeeId); toast.success('Prime enregistrée'); setShowAllowanceModal(false); setEditingAllowance(null) } catch { toast.error('Enregistrement non confirmé. Vérifiez la prime avant de réessayer.') } setSaving(false) }
-  const handleDeleteAllowance = async (id) => { setSaving(true); try { const ok = await PayrollService.deleteEmployeeAllowance(id); if (!ok) throw new Error(); await loadEmployeeAllowancesAndDeductions(selectedEmployeeId); toast.success('Prime supprimée') } catch { toast.error('Erreur') } setSaving(false) }
-  const handleSaveDeduction = async (d) => { setSaving(true); try { const ok = await PayrollService.saveEmployeeDeduction({ ...d, enterprise_id: enterpriseId, created_by: admin?.id }); if (!ok) throw new Error(); await loadEmployeeAllowancesAndDeductions(selectedEmployeeId); toast.success('Retenue enregistrée'); setShowDeductionModal(false); setShowLoanModal(false); setEditingDeduction(null); await PayrollService.logAuditAction({ enterpriseId, action: d.category === 'loan' ? 'loan_created' : 'deduction_added', entityType: 'deduction', employeeId: d.employee_id, metadata: { name: d.name, amount: d.monthly_amount }, performedBy: admin?.id }) } catch { toast.error('Erreur') } setSaving(false) }
-  const handleSaveBonus = async (d) => { setSaving(true); try { const ok = await PayrollService.savePayrollBonus({ ...d, enterprise_id: enterpriseId, period_start: periodStart, period_end: periodEnd, created_by: admin?.id }); if (!ok) throw new Error(); await loadPeriodBonusesAndDeductions(); toast.success('Prime ponctuelle enregistrée'); setShowBonusModal(false) } catch { toast.error('Erreur') } setSaving(false) }
-  const handleSavePeriodDeduction = async (d) => { setSaving(true); try { const ok = await PayrollService.savePayrollDeduction({ ...d, enterprise_id: enterpriseId, period_start: periodStart, period_end: periodEnd, created_by: admin?.id }); if (!ok) throw new Error(); await loadPeriodBonusesAndDeductions(); toast.success('Retenue ponctuelle enregistrée'); setShowPeriodDeductionModal(false) } catch { toast.error('Erreur') } setSaving(false) }
-  const handleDeleteBonus = async (id) => { const ok = await PayrollService.deletePayrollBonus(id); if (ok) { await loadPeriodBonusesAndDeductions(); toast.success('Prime supprimée') } else toast.error('Erreur') }
-  const handleDeletePeriodDeduction = async (id) => { const ok = await PayrollService.deletePayrollDeduction(id); if (ok) { await loadPeriodBonusesAndDeductions(); toast.success('Retenue supprimée') } else toast.error('Erreur') }
-
-  // ═══════════════════════════════════════════════════════════
-  // FILTRAGE
-  // ═══════════════════════════════════════════════════════════
-
-  const filteredEmployees = useMemo(() => {
-    if (!searchProfile.trim()) return employees
-    const s = searchProfile.toLowerCase()
-    return employees.filter(e => `${e.first_name} ${e.last_name} ${e.matricule} ${e.department || ''} ${e.position || ''}`.toLowerCase().includes(s))
-  }, [employees, searchProfile])
-
   const filteredPreviewRows = useMemo(() => {
     if (!searchPreview.trim()) return previewRows
     const s = searchPreview.toLowerCase()
@@ -982,8 +807,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
 }, [employees, profiles, settings.company_social_label, settings.hide_social_label])
 
   useEffect(() => {
-    onBusyChange?.(saving || loadingPreview || sendingSlips || savingImport)
-  }, [saving, loadingPreview, sendingSlips, savingImport, onBusyChange])
+    onBusyChange?.(saving || loadingPreview || sendingSlips)
+  }, [saving, loadingPreview, sendingSlips, onBusyChange])
 
   useEffect(() => { deliveryAttempts.current.clear(); setAutoSendAfterCalculation(false); setDeliveryNotice(null) }, [enterpriseId, periodStart, periodEnd])
 
@@ -1137,9 +962,10 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             onHistory={() => { loadHistory(); setShowHistoryModal(true) }}
             onGenerate={handleTryGenerate} generating={loadingPreview || sendingSlips} automaticDelivery={autoSendAfterCalculation}
             onNavigate={changerOnglet}
-            onEmployee={id => { setSelectedEmployeeId(id); changerOnglet('profiles') }}
+            onEmployee={id => { setSelectedEmployeeId(id); setShowFicheRemuneration(true) }}
             issues={[...preCheckResults.blockers, ...preCheckResults.warnings]}
           />}
+          {activeTab === 'preview' && <ElementsPonctuelsPeriode enterpriseId={enterpriseId} debut={periodStart} fin={periodEnd} revision={revisionElementsPeriode} devise={settings.currency} onOuvrirFiche={id => { if (employees.some(e => e.id === id)) { setSelectedEmployeeId(id); setShowFicheRemuneration(true) } else toast.error('Fiche du salarié inaccessible dans cette entreprise.') }} />}
           {integre && activeTab === 'preview' && <div className="pw-toolbar">
             <button className="paie-btn" onClick={() => { loadHistory(); setShowHistoryModal(true) }}><History size={17}/>Historique</button>
             <button className="paie-btn paie-btn-principal" onClick={handleTryGenerate} disabled={loadingPreview || !employees.length}><Eye size={17}/>{loadingPreview ? 'Calcul en cours…' : autoSendAfterCalculation ? 'Calculer et envoyer les bulletins' : 'Vérifier et calculer les bulletins'}</button>
@@ -1167,7 +993,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           )}
 
           {/* PÉRIODE — les primes, les imports et les fiches sont rattachés à une période */}
-          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && activeTab !== 'amo' && activeTab !== 'amo-declaration' && (
+          {(!integre || activeTab === 'preview') && activeTab !== 'amo' && activeTab !== 'amo-declaration' && (
           <div style={S.periodBar}>
             <div style={S.periodGroup}>
               <FormLabel help="Date de début" example="01/06/2025">Début période</FormLabel>
@@ -1194,9 +1020,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           <div style={S.tabs}>
             {[
               { key: 'settings', icon: Settings, label: 'Paramètres' },
-              { key: 'profiles', icon: Users, label: 'Profils salariés' },
-              { key: 'allowances', icon: Gift, label: 'Primes & Retenues', badge: (periodBonuses.length + periodDeductions.length) || null },
-              { key: 'imports', icon: Upload, label: 'Import variables' },
               { key: 'preview', icon: Eye, label: 'Fiches générées', badge: previewRows.length || null },
             ].map(tab => (
               <button key={tab.key} onClick={() => changerOnglet(tab.key)} style={{ ...S.tabBtn, ...(activeTab === tab.key ? S.tabBtnActive : {}) }}>
@@ -1230,7 +1053,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                   <div style={S.formGroup}><FormLabel help="Devise de l’entreprise — elle est enregistrée sur l’entreprise, et sert à tous les bulletins" example="XAF, EUR" required>Devise</FormLabel><input value={settings.currency || ''} onChange={e => changerDevise(e.target.value)} style={S.input} placeholder="XAF, XOF, EUR" /></div>
                   <div style={S.formGroup}><FormLabel help="Rythme de paie enregistré pour l’entreprise. Vérifiez aussi les dates sélectionnées avant de calculer.">Rythme de paie</FormLabel>
                     <select value={settings.salary_period || 'monthly'} onChange={e => setSettings(p => ({ ...p, salary_period: e.target.value }))} style={S.select}>
-                      <option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle</option><option value="weekly">Hebdomadaire</option>
+                      <option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle — sens à préciser</option><option value="weekly">Hebdomadaire</option>
                     </select>
                   </div>
                   <div style={S.formGroup}><FormLabel help="Nombre de jours utilisé pour obtenir un montant journalier à partir du salaire de base" example="220 000 ÷ 22 = 10 000 par jour">Jours de référence</FormLabel><input type="number" value={settings.working_days_divisor} onChange={e => setSettings(p => ({ ...p, working_days_divisor: e.target.value }))} style={S.input} /></div>
@@ -1491,289 +1314,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           )}
 
 
-          {/* ═══ ONGLET PROFILS ═══ */}
-          {activeTab === 'profiles' && (
-            <div className="pay-grid-2 pw-profile-layout" style={S.grid2}>
-              <div style={S.card} className="pay-card pw-profile-panel">
-                <div style={S.cardHeader}>
-                  <div style={S.cardHeaderLeft}>
-                    <div style={{ ...S.cardIcon, background: P.indigo3 }}><Users size={18} color={P.indigo} /></div>
-                    <div><h3 style={S.cardTitle}>Profil salarial</h3><p style={S.cardSub}>1. Choisir le salarié · 2. Définir sa rémunération · 3. Préparer son paiement</p></div>
-                  </div>
-                  <button onClick={() => { setCopySourceEmployeeId(''); setShowCopyProfileModal(true) }} className="pw-settings-button" title="Copier un profil existant"><Copy size={14} /><span>Copier un profil</span></button>
-                </div>
-
-                <div className="pw-settings-guide"><p><strong>Un profil décrit une rémunération, pas un versement.</strong> Le salaire net sera calculé ensuite avec les présences, les primes, les retenues et la fiscalité.</p><p>La rémunération est définie dans la fiche salarié. Copier un profil reprend les autres réglages sans modifier la rémunération ni les coordonnées de paiement.</p></div>
-                <SearchBar value={searchProfile} onChange={setSearchProfile} placeholder="Rechercher un employé..." />
-
-                <div style={{ ...S.formGroup, marginTop: 12 }}>
-                  <FormLabel required>Employé</FormLabel>
-                  <select value={selectedEmployeeId} onChange={e => setSelectedEmployeeId(e.target.value)} style={S.select}>
-                    {filteredEmployees.map(emp => {
-                      const hasProfile = profiles.some(p => p.employee_id === emp.id)
-                      return <option key={emp.id} value={emp.id}>{emp.first_name} {emp.last_name} ({emp.matricule}) {hasProfile ? '✓' : '⚠'}</option>
-                    })}
-                  </select>
-                </div>
-
-                {/* Info employé sélectionné */}
-                {selectedEmployeeId && (() => {
-                  const emp = employees.find(e => e.id === selectedEmployeeId)
-                  if (!emp) return null
-                  return (
-                    <div style={{ padding: '10px 14px', borderRadius: 12, background: P.indigo1, border: `1px solid ${P.indigo3}`, marginBottom: 12 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                        <AvatarSalarie employe={emp} taille={40} />
-                        <div style={{ minWidth: 0 }}>
-                          <p style={{ margin: 0, color: P.texte, fontSize: 13.5, fontWeight: 800 }}>
-                            {emp.first_name} {emp.last_name}
-                          </p>
-                          <p style={{ margin: '2px 0 0 0', color: P.texteDoux2, fontSize: 11 }}>
-                            {[emp.matricule, emp.position || emp.department].filter(Boolean).join(' • ') || 'Sans matricule'}
-                          </p>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 11, color: P.texteDoux2 }}>
-                        {emp.hire_date && <span>📅 Embauche: {new Date(emp.hire_date).toLocaleDateString('fr-FR')}</span>}
-                        {emp.classification && <span>🏷 {emp.classification}</span>}
-                        {emp.professional_category && <span>📊 Cat. {emp.professional_category}</span>}
-                        {emp.cnps_number && (
-                          <span>
-                            🛡 {socialOrgLabel ? `${socialOrgLabel}: ${emp.cnps_number}` : emp.cnps_number}
-                          </span>
-                        )}
-                        {emp.contract_type && <span>📄 {emp.contract_type}</span>}
-                      </div>
-                    </div>
-                  )
-                })()}
-
-                <button type="button" className="pw-settings-button" disabled={!selectedEmployeeId} onClick={() => setShowFicheRemuneration(true)}><Edit size={15} /> Modifier dans la fiche salarié</button>
-                {/* Mode de rémunération */}
-                <div style={S.formGroup}>
-                  <FormLabel help="La rémunération se modifie dans la fiche salarié.">Mode de rémunération · fiche salarié</FormLabel>
-                  <div className="pw-salary-modes" role="group" aria-label="Mode de rémunération">
-                    {[{ value: 'monthly', label: 'Mensuel', desc: 'Une base par mois' }, { value: 'hourly', label: 'Horaire', desc: 'Un montant par heure' }, { value: 'daily', label: 'Journalier', desc: 'Un montant par jour' }].map(mode => (
-                      <button className="pw-salary-mode" aria-pressed={profileForm.salary_type === mode.value} key={mode.value} disabled style={{ ...S.modeBtn, ...(profileForm.salary_type === mode.value ? S.modeBtnActive : {}) }}>
-                        <div style={{ color: profileForm.salary_type === mode.value ? P.ambre : P.texteDoux, fontSize: 13, fontWeight: 700 }}>{mode.label}</div>
-                        <div style={{ color: P.texteFaint, fontSize: 10, marginTop: 2 }}>{mode.desc}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {!profileForm.salary_type && <p>Renseignez le mode et le montant dans la fiche salarié.</p>}
-                <div className="pay-form-grid" style={S.formGrid}>
-                  {profileForm.salary_type === 'monthly' && (<>
-                    <div style={S.formGroup}><FormLabel required>Salaire de base</FormLabel><input type="number" value={profileForm.base_salary} readOnly style={S.input} /></div>
-                    <div style={S.formGroup}><FormLabel>Prime transport</FormLabel><input type="number" value={profileForm.transport_allowance} onChange={e => setProfileForm(p => ({ ...p, transport_allowance: e.target.value }))} style={S.input} /></div>
-                    <div style={S.formGroup}><FormLabel>Prime logement</FormLabel><input type="number" value={profileForm.housing_allowance} onChange={e => setProfileForm(p => ({ ...p, housing_allowance: e.target.value }))} style={S.input} /></div>
-                    <div style={S.formGroup}><FormLabel>Prime fixe</FormLabel><input type="number" value={profileForm.fixed_bonus} onChange={e => setProfileForm(p => ({ ...p, fixed_bonus: e.target.value }))} style={S.input} /></div>
-                    <div style={S.formGroup}><FormLabel>Retenue fixe</FormLabel><input type="number" value={profileForm.fixed_deduction} onChange={e => setProfileForm(p => ({ ...p, fixed_deduction: e.target.value }))} style={S.input} /></div>
-                  </>)}
-                  {profileForm.salary_type === 'hourly' && (<>
-                    <div style={S.formGroup}><FormLabel required>Taux horaire ({settings.currency})</FormLabel><input type="number" value={profileForm.hourly_rate} readOnly style={S.input} /></div>
-                    <div style={S.formGroup}><FormLabel help="Volume mensuel prévu au contrat, distinct du taux payé pour une heure." example="160 heures prévues dans le mois.">Heures contractuelles/mois</FormLabel><input type="number" value={profileForm.contract_hours_per_month} onChange={e => setProfileForm(p => ({ ...p, contract_hours_per_month: e.target.value }))} style={S.input} /></div>
-                    <div style={S.formGroup}><FormLabel help="Nombre minimum d’heures rémunérées. Le moteur multiplie ces heures par le taux horaire." example="20 heures garanties × 1 000 = 20 000 de rémunération minimale.">Minimum garanti (heures)</FormLabel><input type="number" value={profileForm.min_guaranteed_hours} onChange={e => setProfileForm(p => ({ ...p, min_guaranteed_hours: e.target.value }))} style={S.input} /></div>
-                  </>)}
-                  {profileForm.salary_type === 'daily' && (<>
-                    <div style={S.formGroup}><FormLabel required>Taux journalier ({settings.currency})</FormLabel><input type="number" value={profileForm.daily_rate} readOnly style={S.input} /></div>
-                    <div style={S.formGroup}><FormLabel>Jours contractuels/mois</FormLabel><input type="number" value={profileForm.contract_days_per_month} onChange={e => setProfileForm(p => ({ ...p, contract_days_per_month: e.target.value }))} style={S.input} /></div>
-                  </>)}
-                </div>
-
-                <label style={S.toggleItem}><input type="checkbox" checked={profileForm.overtime_eligible} onChange={e => setProfileForm(p => ({ ...p, overtime_eligible: e.target.checked }))} style={S.checkbox} /><div><span style={S.toggleLabel}>Éligible aux heures supplémentaires</span><span style={S.toggleDesc}>Autorise leur prise en compte si leur paiement est activé dans les paramètres.</span></div></label>
-
-                {/* Mode paiement */}
-                <div style={{ ...S.toggleSection, marginTop: 16 }}>
-                  <h4 className="pw-settings-heading"><span>03</span>Comment régler ce salarié ?</h4><p className="pw-settings-help">Ces coordonnées préparent le paiement. Enregistrer ou envoyer une fiche ne fait pas de virement ni de transfert Mobile Money.</p>
-                  <div className="pay-form-grid" style={S.formGrid}>
-                    <div style={S.formGroup}><FormLabel>Mode principal</FormLabel>
-                      <select value={profileForm.payment_method} onChange={e => setProfileForm(p => ({ ...p, payment_method: e.target.value }))} style={S.select}>
-                        <option value="">Sélectionner</option><option value="virement_bancaire">Virement bancaire</option><option value="mobile_money">Mobile Money</option><option value="especes">Espèces</option><option value="cheque">Chèque</option>
-                      </select>
-                    </div>
-                    <div style={S.formGroup}><FormLabel>Fréquence</FormLabel>
-                      <select value={profileForm.payment_frequency} onChange={e => setProfileForm(p => ({ ...p, payment_frequency: e.target.value }))} style={S.select}>
-                        <option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle</option><option value="weekly">Hebdomadaire</option>
-                      </select>
-                    </div>
-                    {/* ⚠️ 187 — ce champ n'était confronté à RIEN. Art. 222. */}
-                    <div style={S.formGroup}>
-                      <FormLabel help="Jour souhaité du mois, de 1 à 31. Enregistrer le profil ne déclenche aucun transfert d’argent.">Jour de paiement</FormLabel>
-                      <input type="number" min="1" max="31" value={profileForm.preferred_payment_day} onChange={e => setProfileForm(p => ({ ...p, preferred_payment_day: e.target.value }))} style={S.input} />
-                      <AlerteJourDePaiement
-                        jourDuMois={profileForm.preferred_payment_day}
-                        mois={periodStart ? periodStart.slice(0, 7) : null}
-                      />
-                    </div>
-                  </div>
-
-                  {profileForm.payment_method === 'mobile_money' && (
-                    <div className="pay-form-grid" style={S.formGrid}>
-                      <div style={S.formGroup}><FormLabel>Opérateur</FormLabel>
-                        <select value={profileForm.mobile_money_provider} onChange={e => setProfileForm(p => ({ ...p, mobile_money_provider: e.target.value }))} style={S.select}>
-                          <option value="">Sélectionner</option><option value="Orange Money">Orange Money</option><option value="MTN MoMo">MTN MoMo</option><option value="Wave">Wave</option><option value="Moov Money">Moov Money</option><option value="Free Money">Free Money</option><option value="M-Pesa">M-Pesa</option><option value="Airtel Money">Airtel Money</option>
-                        </select>
-                      </div>
-                      <div style={S.formGroup}><FormLabel>Numéro</FormLabel><input value={profileForm.mobile_money_number} onChange={e => setProfileForm(p => ({ ...p, mobile_money_number: e.target.value }))} style={S.input} placeholder="6XXXXXXXX" /></div>
-                    </div>
-                  )}
-                  {profileForm.payment_method === 'virement_bancaire' && (
-                    <div className="pay-form-grid" style={S.formGrid}>
-                      <div style={S.formGroup}><FormLabel>Banque</FormLabel><input value={profileForm.bank_name} onChange={e => setProfileForm(p => ({ ...p, bank_name: e.target.value }))} style={S.input} /></div>
-                      <div style={S.formGroup}><FormLabel>N° Compte</FormLabel><input value={profileForm.bank_account} onChange={e => setProfileForm(p => ({ ...p, bank_account: e.target.value }))} style={S.input} /></div>
-                      <div style={S.formGroup}><FormLabel>IBAN</FormLabel><input value={profileForm.iban} onChange={e => setProfileForm(p => ({ ...p, iban: e.target.value }))} style={S.input} placeholder="Optionnel" /></div>
-                      <div style={S.formGroup}><FormLabel>BIC/SWIFT</FormLabel><input value={profileForm.bic_swift} onChange={e => setProfileForm(p => ({ ...p, bic_swift: e.target.value }))} style={S.input} placeholder="Optionnel" /></div>
-                    </div>
-                  )}
-                </div>
-
-                <div style={S.actionsRow}><button onClick={handleSaveProfile} className="pw-settings-button pw-settings-button-primary" disabled={saving}>{saving ? <RefreshCw size={16} style={{ animation: 'spin 0.9s linear infinite' }} /> : <Save size={16} />}<span>Enregistrer ce profil</span></button></div>
-
-                <button type="button" className="pw-settings-button" disabled={!selectedEmployeeId} onClick={() => setShowGestionPrimes(true)}><Gift size={16} /> Gérer les primes et retenues</button>
-
-                {/* Primes récurrentes */}
-                <div style={{ marginTop: 24 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <p style={{ color: P.texteDoux, fontSize: 13, fontWeight: 700, margin: 0 }}>Primes récurrentes ({selectedEmployeeAllowances.length})</p>
-                    <button onClick={() => { setEditingAllowance(null); setShowAllowanceModal(true) }} style={S.addBtnSmall}><Plus size={14} /><span>Ajouter</span></button>
-                  </div>
-                  {selectedEmployeeAllowances.length === 0 ? <div style={S.emptyMini}><Gift size={16} color={P.texteFaint} /><span>Aucune prime récurrente</span></div> : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {selectedEmployeeAllowances.map((a, i) => (
-                        <div key={a.id || i} style={S.allowanceItem}>
-                          <div style={{ flex: 1 }}><div style={{ color: P.texte, fontSize: 13, fontWeight: 600 }}>{a.allowance_types?.name || a.custom_name || 'Prime'}</div><div style={{ color: P.texteDoux2, fontSize: 11, marginTop: 2 }}>{a.calculation_type === 'fixed' ? fmt(a.amount) : `${a.percentage}% du salaire de base`}{a.end_date && ` • jusqu'au ${PayrollService.formatDate(a.end_date)}`}</div></div>
-                          <CategoryBadge category={a.allowance_types?.category || 'other'} />
-                          <button onClick={() => { setEditingAllowance(a); setShowAllowanceModal(true) }} aria-label="Modifier cette règle récurrente" style={S.iconBtn}><Edit size={14} /></button>
-                          <button onClick={() => handleDeleteAllowance(a.id)} style={{ ...S.iconBtn, color: P.rouge }}><Trash2 size={14} /></button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Retenues récurrentes */}
-                <div style={{ marginTop: 20 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <p style={{ color: P.texteDoux, fontSize: 13, fontWeight: 700, margin: 0 }}>Retenues récurrentes ({selectedEmployeeDeductions.length})</p>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button onClick={() => { setEditingDeduction(null); setShowLoanModal(true) }} style={{ ...S.addBtnSmall, background: P.rouge2, borderColor: P.rouge3, color: P.rouge }}><CreditCard size={14} /><span>Prêt</span></button>
-                      <button onClick={() => { setEditingDeduction(null); setShowDeductionModal(true) }} style={{ ...S.addBtnSmall, background: P.rouge2, borderColor: P.rouge3, color: P.rouge }}><Minus size={14} /><span>Retenue</span></button>
-                    </div>
-                  </div>
-                  {selectedEmployeeDeductions.length === 0 ? <div style={S.emptyMini}><Minus size={16} color={P.texteFaint} /><span>Aucune retenue récurrente</span></div> : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {selectedEmployeeDeductions.map((d, i) => (
-                        <div key={d.id || i} style={{ ...S.allowanceItem, borderColor: P.rouge9 }}>
-                          <div style={{ flex: 1 }}><div style={{ color: P.texte, fontSize: 13, fontWeight: 600 }}>{d.name}</div><div style={{ color: P.texteDoux2, fontSize: 11, marginTop: 2 }}>{fmt(d.monthly_amount)}/mois {d.remaining_balance !== null && `• Solde: ${fmt(d.remaining_balance)}`}{d.status === 'paused' && ' • ⏸ Pause'}{d.status === 'completed' && ' • ✓ Soldé'}</div></div>
-                          <CategoryBadge category={d.deduction_types?.category || 'other'} />
-                          <span style={{ ...S.statusBadge, background: d.status === 'active' ? P.vert1 : d.status === 'paused' ? P.ambre4 : P.indigo3, color: d.status === 'active' ? P.vert : d.status === 'paused' ? P.ambre : P.indigoClair }}>{d.status === 'active' ? 'Actif' : d.status === 'paused' ? 'Pause' : 'Soldé'}</span>
-                          <button onClick={() => { setEditingDeduction(d); setShowDeductionModal(true) }} aria-label="Modifier cette règle récurrente" style={S.iconBtn}><Edit size={14} /></button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Liste profils */}
-              <div style={S.card} className="pay-card pw-profile-panel">
-                <div style={S.cardHeader}>
-                  <div style={S.cardHeaderLeft}><div style={{ ...S.cardIcon, background: P.violet5 }}><Briefcase size={18} color={P.violet} /></div><div><h3 style={S.cardTitle}>Profils enregistrés</h3><p style={S.cardSub}>{activeProfiles.length} / {employees.length} salariés actifs avec un profil enregistré</p></div></div>
-                </div>
-                <div style={S.profileProgress}><div style={S.profileProgressTrack}><div style={{ ...S.profileProgressFill, width: `${employees.length > 0 ? (activeProfiles.length / employees.length) * 100 : 0}%` }} /></div><span style={S.profileProgressText}>{employees.length > 0 ? `${Math.round((activeProfiles.length / employees.length) * 100)}% enregistrés` : 'Aucun employé'}</span></div>
-                <div style={S.listWrap}>
-                  {activeProfiles.length === 0 ? <div style={S.emptyMini}><AlertTriangle size={18} color={P.texteFaint} /><span>Aucun profil enregistré</span></div> : activeProfiles.map((profilStocke, i) => {
-                    const personne = employees.find(e => e.id === profilStocke.employee_id)
-                    const profile = { ...profilStocke, salary_type: personne?.salary_type, base_salary: personne?.salaire_base, hourly_rate: personne?.hourly_rate, daily_rate: personne?.daily_rate }
-                    return <button type="button" className="pw-profile-pick" aria-pressed={profile.employee_id === selectedEmployeeId} key={profile.id || i} style={{ ...S.listItem, ...(profile.employee_id === selectedEmployeeId ? { borderColor: P.indigo11, background: P.indigo7 } : {}) }} onClick={() => setSelectedEmployeeId(profile.employee_id)}>
-                      <AvatarSalarie employe={profile.employees} taille={34} />
-                      <div style={{ flex: 1, minWidth: 0 }}><div style={S.listTitle}>{profile.employees?.first_name} {profile.employees?.last_name}</div><div style={S.listSub}>{profile.employees?.matricule} • {profile.salary_type === 'monthly' ? 'Mensuel' : profile.salary_type === 'hourly' ? 'Horaire' : profile.salary_type === 'daily' ? 'Journalier' : 'À renseigner'}{profile.salary_type && <> • {profile.salary_type === 'monthly' ? (profile.base_salary != null ? fmt(profile.base_salary) : 'À renseigner') : profile.salary_type === 'hourly' ? (profile.hourly_rate != null ? `${fmt(profile.hourly_rate)}/h` : 'À renseigner') : (profile.daily_rate != null ? `${fmt(profile.daily_rate)}/j` : 'À renseigner')}</>}</div></div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-                        <CheckCircle size={16} color={P.vert} />
-                        <span style={{ ...S.typeBadge, background: profile.salary_type === 'monthly' ? P.indigo3 : profile.salary_type === 'hourly' ? P.ambre4 : P.vert1, color: profile.salary_type === 'monthly' ? P.indigoClair : profile.salary_type === 'hourly' ? P.ambre : P.vert }}>{profile.salary_type === 'monthly' ? 'MENSUEL' : profile.salary_type === 'hourly' ? 'HORAIRE' : profile.salary_type === 'daily' ? 'JOURNALIER' : 'À RENSEIGNER'}</span>
-                      </div>
-                    </button>
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ═══ ONGLET PRIMES & RETENUES ═══ */}
-          {activeTab === 'allowances' && (
-            <div className="pw-adjustments">
-              <button type="button" className="pw-settings-button pw-settings-button-primary" onClick={() => setShowGestionPrimes(true)}><Gift size={16} /> Gérer les primes et retenues</button>
-              <div className="pw-adjustment-guide"><div><span className="pw-eyebrow">AJOUTER AU SALAIRE</span><h3>Une prime</h3><p>Une somme ajoutée pour cette période. Exemple : 25 000 de prime exceptionnelle. Si elle est imposable, elle peut aussi augmenter l’impôt : le net ne monte pas forcément du même montant.</p></div><div><span className="pw-eyebrow">DÉDUIRE DU MONTANT À VERSER</span><h3>Une retenue</h3><p>Une somme à retrancher pour cette période. Exemple : une avance de 10 000 déjà versée. Vérifiez qu’elle n’est pas déjà enregistrée ailleurs.</p></div></div>
-              <div style={S.card} className="pay-card">
-                <div style={S.cardHeader}><div style={S.cardHeaderLeft}><div style={{ ...S.cardIcon, background: P.vert1 }}><Gift size={18} color={P.vert} /></div><div><h3 style={S.cardTitle}>Primes ponctuelles — {periodStart ? new Date(periodStart + 'T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'Période'}</h3><p style={S.cardSub}>Uniquement pour la période sélectionnée ci-dessus.</p></div></div>
-                  <button onClick={() => { setSelectedBonusEmployeeId(employees[0]?.id || ''); setShowBonusModal(true) }} className="pw-settings-button pw-settings-button-primary"><Plus size={16} /><span>Ajouter une prime</span></button></div>
-                {periodBonuses.length === 0 ? <div style={S.emptyMini}><Gift size={18} color={P.texteFaint} /><span>Aucune prime ponctuelle</span></div> : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {periodBonuses.map((bonus, i) => (<div key={bonus.id || i} style={S.bonusItem}><div style={{ flex: 1 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ color: P.texte, fontSize: 13, fontWeight: 700 }}>{bonus.name}</span><CategoryBadge category={bonus.allowance_types?.category || 'other'} />{bonus.is_taxable && <Badge color={P.ambre}>Imposable</Badge>}</div><div style={{ color: P.texteDoux2, fontSize: 11, marginTop: 3 }}>{bonus.employees?.first_name} {bonus.employees?.last_name} ({bonus.employees?.matricule}){bonus.reason && ` • ${bonus.reason}`}</div></div><span style={{ color: P.vert, fontSize: 15, fontWeight: 800 }}>{fmt(bonus.amount)}</span><button aria-label="Supprimer cette prime ponctuelle" onClick={() => handleDeleteBonus(bonus.id)} style={{ ...S.iconBtn, color: P.rouge }}><Trash2 size={14} /></button></div>))}
-                    <div style={S.totalRow}><span style={{ color: P.texteDoux2 }}>Total</span><span style={{ color: P.vert, fontWeight: 800 }}>{fmt(periodBonuses.reduce((s, b) => s + (Number(b.amount) || 0), 0))}</span></div>
-                  </div>
-                )}
-              </div>
-
-              <div style={S.card} className="pay-card">
-                <div style={S.cardHeader}><div style={S.cardHeaderLeft}><div style={{ ...S.cardIcon, background: P.rouge7 }}><Minus size={18} color={P.rouge} /></div><div><h3 style={S.cardTitle}>Retenues ponctuelles — {periodStart ? new Date(periodStart + 'T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'Période'}</h3><p style={S.cardSub}>Une déduction ponctuelle, à vérifier avant le calcul.</p></div></div>
-                  <button onClick={() => { setSelectedDeductionEmployeeId(employees[0]?.id || ''); setShowPeriodDeductionModal(true) }} className="pw-settings-button"><Plus size={16} /><span>Ajouter une retenue</span></button></div>
-                {periodDeductions.length === 0 ? <div style={S.emptyMini}><Minus size={18} color={P.texteFaint} /><span>Aucune retenue ponctuelle</span></div> : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {periodDeductions.map((ded, i) => (<div key={ded.id || i} style={{ ...S.bonusItem, borderColor: P.rouge9 }}><div style={{ flex: 1 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ color: P.texte, fontSize: 13, fontWeight: 700 }}>{ded.name}</span><CategoryBadge category={ded.deduction_types?.category || 'other'} /></div><div style={{ color: P.texteDoux2, fontSize: 11, marginTop: 3 }}>{ded.employees?.first_name} {ded.employees?.last_name}{ded.reason && ` • ${ded.reason}`}</div></div><span style={{ color: P.rouge, fontSize: 15, fontWeight: 800 }}>- {fmt(ded.amount)}</span><button aria-label="Supprimer cette retenue ponctuelle" onClick={() => handleDeletePeriodDeduction(ded.id)} style={{ ...S.iconBtn, color: P.rouge }}><Trash2 size={14} /></button></div>))}
-                    <div style={S.totalRow}><span style={{ color: P.texteDoux2 }}>Total</span><span style={{ color: P.rouge, fontWeight: 800 }}>- {fmt(periodDeductions.reduce((s, d) => s + (Number(d.amount) || 0), 0))}</span></div>
-                  </div>
-                )}
-              </div>
-
-              <div style={S.card} className="pay-card">
-                <div style={S.cardHeader}><div style={S.cardHeaderLeft}><div style={{ ...S.cardIcon, background: P.indigo3 }}><Layers size={18} color={P.indigo} /></div><div><h3 style={S.cardTitle}>Primes récurrentes par employé</h3><p style={S.cardSub}>Les règles répétées chaque mois se gèrent dans le profil du salarié, avec leurs dates de validité.</p></div></div></div>
-                <SearchBar value={searchAllowance} onChange={setSearchAllowance} placeholder="Rechercher un employé..." />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
-                  {(searchAllowance ? employees.filter(e => `${e.first_name} ${e.last_name} ${e.matricule}`.toLowerCase().includes(searchAllowance.toLowerCase())) : employees.slice(0, 10)).map(emp => (
-                    <div key={emp.id} style={S.listItem} onClick={() => { setSelectedEmployeeId(emp.id); changerOnglet('profiles') }}>
-                      <AvatarSalarie employe={emp} taille={32} />
-                      <div style={{ flex: 1, minWidth: 0 }}><div style={S.listTitle}>{emp.first_name} {emp.last_name}</div><div style={S.listSub}>{emp.matricule}</div></div>
-                      <button style={S.addBtnSmall} onClick={(e) => { e.stopPropagation(); setSelectedEmployeeId(emp.id); changerOnglet('profiles') }}><Edit size={12} /><span>Gérer</span></button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ═══ ONGLET IMPORT ═══ */}
-          {activeTab === 'imports' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={S.guideBar}><FileSpreadsheet size={16} color={P.ambre} style={{ flexShrink: 0, marginTop: 2 }} /><div><p style={S.guideTitle}>Format attendu</p><p style={S.guideText}>Le fichier doit contenir une colonne <strong>matricule</strong>. Les colonnes positives sont des gains, les négatives des retenues.</p></div></div>
-              <div style={S.card} className="pay-card">
-                <div style={S.cardHeader}><div style={S.cardHeaderLeft}><div style={S.cardIcon}><Upload size={18} color={P.ambre} /></div><div><h3 style={S.cardTitle}>Importer les variables mensuelles</h3><p style={S.cardSub}>Primes, avances, commissions...</p></div></div></div>
-                <div style={S.importZone}>
-                  <input type="file" accept=".xlsx,.xls,.csv" onChange={handleImportFile} style={S.fileInput} id="payroll-file-input" />
-                  <label htmlFor="payroll-file-input" style={S.fileInputLabel}>{importingFile ? <><RefreshCw size={16} style={{ animation: 'spin 0.9s linear infinite' }} /><span>Lecture...</span></> : <><FileSpreadsheet size={16} /><span>Choisir un fichier Excel / CSV</span></>}</label>
-                  {importFileName && <div style={S.importFileInfo}><span style={{ color: P.texte, fontWeight: 600 }}>{importFileName}</span><button onClick={() => { setImportFileName(''); setImportPreviewRows([]); setImportColumns([]) }} style={S.clearBtn}><Trash2 size={14} /><span>Effacer</span></button></div>}
-                </div>
-              </div>
-              <div style={S.card} className="pay-card">
-                <div style={S.cardHeader}><div style={S.cardHeaderLeft}><div style={{ ...S.cardIcon, background: P.vert1 }}><Eye size={18} color={P.vert} /></div><div><h3 style={S.cardTitle}>Aperçu de l'import</h3><p style={S.cardSub}>Validation par matricule</p></div></div>
-                  {importPreviewRows.length > 0 && <button onClick={handleSaveImport} style={S.primaryBtn} disabled={savingImport}>{savingImport ? <RefreshCw size={16} style={{ animation: 'spin 0.9s linear infinite' }} /> : <Save size={16} />}<span>{savingImport ? 'Enregistrement...' : 'Valider et enregistrer'}</span></button>}
-                </div>
-                {importPreviewRows.length === 0 ? <div style={S.emptyMini}><Upload size={18} color={P.texteFaint} /><span>Importez un fichier pour voir l'aperçu</span></div> : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {importPreviewRows.map((row, i) => (
-                      <div key={i} style={{ ...S.importPreviewItem, borderColor: row.is_valid ? P.vert10 : P.rouge10, background: row.is_valid ? P.vert4 : P.rouge5 }}>
-                        <div style={S.importPreviewHeader}><div><div style={S.importPreviewTitle}>Ligne {row.rowIndex} — {row.matricule || 'Sans matricule'}</div><div style={S.importPreviewSub}>{row.is_valid ? `✓ ${row.employee_name}` : `✗ ${row.error_message}`}</div></div><div style={{ ...S.importStatusBadge, background: row.is_valid ? P.vert8 : P.rouge8, color: row.is_valid ? P.vert : P.rouge }}>{row.is_valid ? '✓ Valide' : '✗ Erreur'}</div></div>
-                        <div style={S.importDataGrid}>{Object.entries(row.data || {}).map(([key, value]) => (<div key={key} style={S.importDataItem}><span style={S.importDataKey}>{key.replace(/_/g, ' ')}</span><span style={{ ...S.importDataValue, color: Number(value) < 0 ? P.rouge : P.texte }}>{String(value || 0)}</span></div>))}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
           {/* ═══ ONGLET PREVIEW ═══ */}
           {activeTab === 'preview' && (
             <div className="pw-calculated-slips">
@@ -1903,8 +1443,9 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           )}
 
           {/* ═══ MODALES ═══ */}
-          {showFicheRemuneration && selectedEmployeeId && <FicheEmployeModal champInitial="remuneration" employee={employees.find(e => e.id === selectedEmployeeId)} entreprises={enterpriseData ? [enterpriseData] : []} onClose={() => setShowFicheRemuneration(false)} onSaved={async () => {
+          {showFicheRemuneration && selectedEmployeeId && <FicheEmployeModal champInitial="remuneration" periodePaieInitiale={{ debut: periodStart, fin: periodEnd }} employee={employees.find(e => e.id === selectedEmployeeId)} entreprises={enterpriseData ? [enterpriseData] : []} onClose={() => setShowFicheRemuneration(false)} onSaved={async () => {
             generationRequest.current += 1
+            setRevisionElementsPeriode(n => n + 1)
             setPreviewRows([])
             setTaxConfirmation(null)
             const [personnes, profils] = await Promise.all([
@@ -1914,14 +1455,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             if (personnes.error || profils.error) { toast.error('Fiche enregistrée, mais la paie n’a pas pu être relue. Rechargez la page avant de calculer.'); setEmployees([]); setProfiles([]); return }
             setEmployees(personnes.data || [])
             setProfiles(profils.data || [])
-            await Promise.all([loadEmployeeAllowancesAndDeductions(selectedEmployeeId), loadPeriodBonusesAndDeductions()])
+            await loadPeriodBonusesAndDeductions()
           }} />}
-          {showGestionPrimes && <ModalePrimesRetenues enterpriseId={enterpriseId} employees={employees} initialEmployeeId={selectedEmployeeId} initialPeriodStart={periodStart} initialPeriodEnd={periodEnd} periodLocked adminId={admin?.id} onClose={() => setShowGestionPrimes(false)} onSaved={async () => { generationRequest.current += 1; setPreviewRows([]); setTaxConfirmation(null); await Promise.all([loadEmployeeAllowancesAndDeductions(selectedEmployeeId), loadPeriodBonusesAndDeductions()]) }} />}
-          {showAllowanceModal && <AllowanceModal isBenin={enterpriseData?.country_code === 'BJ'} allowance={editingAllowance} employeeId={selectedEmployeeId} employees={employees} allowanceTypes={allowanceTypes} currency={settings.currency} onSave={handleSaveAllowance} onClose={() => { setShowAllowanceModal(false); setEditingAllowance(null) }} saving={saving} />}
-          {showDeductionModal && <DeductionModal deduction={editingDeduction} employeeId={selectedEmployeeId} employees={employees} deductionTypes={deductionTypes} currency={settings.currency} onSave={handleSaveDeduction} onClose={() => { setShowDeductionModal(false); setEditingDeduction(null) }} saving={saving} />}
-          {showLoanModal && <LoanModal employeeId={selectedEmployeeId} employees={employees} currency={settings.currency} onSave={handleSaveDeduction} onClose={() => setShowLoanModal(false)} saving={saving} />}
-          {showBonusModal && <BonusModal isBenin={enterpriseData?.country_code === 'BJ'} employees={employees} allowanceTypes={allowanceTypes} defaultEmployeeId={selectedBonusEmployeeId} currency={settings.currency} periodStart={periodStart} periodEnd={periodEnd} onSave={handleSaveBonus} onClose={() => setShowBonusModal(false)} saving={saving} />}
-          {showPeriodDeductionModal && <PeriodDeductionModal employees={employees} deductionTypes={deductionTypes} defaultEmployeeId={selectedDeductionEmployeeId} currency={settings.currency} onSave={handleSavePeriodDeduction} onClose={() => setShowPeriodDeductionModal(false)} saving={saving} />}
 
           {/* Modale suppression */}
           {showDeleteModal && slipToDelete && (
@@ -1941,25 +1476,11 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           {showGenerateConfirm && (
             <ResumeControles blockers={preCheckResults.blockers} ready={preCheckResults.ready.length} zoneHaute={zoneHaute} zoneBasse={zoneBasse}
               onFermer={() => setShowGenerateConfirm(false)} onGenerer={handleGeneratePreview}
-              onProfils={() => { setShowGenerateConfirm(false); changerOnglet('profiles') }} />
+              onProfils={() => { setShowGenerateConfirm(false); const id = preCheckResults.blockers.find(b => employees.some(e => e.id === b.employeeId))?.employeeId; if (id) { setSelectedEmployeeId(id); setShowFicheRemuneration(true) } else if (integre) changerOnglet('preparation') }} />
           )}
 
           {showHistoryModal && <ModaleHistoriquePaie S={S} P={P} loadingHistory={loadingHistory} historyPeriods={historyPeriods} periodStart={periodStart} periodEnd={periodEnd} fmt={fmt} onClose={() => setShowHistoryModal(false)} onSelect={handleSelectHistoryPeriod} />}
 
-          {/* Modale copie profil */}
-          {showCopyProfileModal && (
-            <div style={S.modalOverlay} onClick={() => setShowCopyProfileModal(false)}>
-              <div style={{ ...S.modalContent, maxWidth: 480 }} onClick={e => e.stopPropagation()}>
-                <div style={S.modalHeader}><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 42, height: 42, borderRadius: 12, background: P.ambre4, border: `1px solid ${P.ambre6}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Copy size={22} color={P.ambre} /></div><div><h3 style={S.modalTitle}>Copier un profil</h3><p style={S.modalSub}>Vers : {employees.find(e => e.id === selectedEmployeeId)?.first_name} {employees.find(e => e.id === selectedEmployeeId)?.last_name}</p></div></div><button onClick={() => setShowCopyProfileModal(false)} style={S.modalCloseBtn}><X size={18} /></button></div>
-                <div style={{ padding: 20 }}>
-                  <div style={S.formGroup}><label style={S.labelSmall}>Copier le profil de</label>
-                    <select value={copySourceEmployeeId} onChange={e => setCopySourceEmployeeId(e.target.value)} style={S.select}><option value="">Sélectionner un employé source</option>{profiles.filter(p => p.employee_id !== selectedEmployeeId).map(p => (<option key={p.employee_id} value={p.employee_id}>{p.employees?.first_name} {p.employees?.last_name} ({p.employees?.matricule})</option>))}</select>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, padding: '16px 20px', borderTop: `1px solid ${P.voile5}` }}><button onClick={() => setShowCopyProfileModal(false)} style={S.modalCancelBtn}>Annuler</button><button onClick={handleCopyProfile} style={S.primaryBtn} disabled={!copySourceEmployeeId}><Copy size={16} /><span>Copier ce profil</span></button></div>
-              </div>
-            </div>
-          )}
 
         </div>
       </fieldset>

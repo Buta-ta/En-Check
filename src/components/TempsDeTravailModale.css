@@ -1,0 +1,65 @@
+/* Fenêtre « Temps de travail » — maquette mockups/modale-temps-de-travail-mon-entreprise.png
+   Centrée (margin:auto), contour d'encre, fond crème, ombre décalée. */
+.tdt-dialogue {
+  margin: auto;
+  box-sizing: border-box;
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 24px 26px 26px;
+  border: 3px solid #2B1D0E;
+  border-radius: 22px;
+  background: #FBF4E8;
+  color: #2B1D0E;
+  box-shadow: 10px 10px 0 0 #2B1D0E;
+}
+.tdt-dialogue::backdrop { background: rgba(43, 29, 14, 0.45); }
+
+.tdt-entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tdt-entete h2 { margin: 0; font-size: 26px; font-weight: 900; line-height: 1.1; }
+.tdt-fermer {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px;
+  border: 2.5px solid #2B1D0E; border-radius: 12px; background: #FBF4E8; color: #2B1D0E; cursor: pointer;
+}
+.tdt-intro { margin: 8px 0 18px; font-size: 15px; line-height: 1.4; }
+
+.tdt-cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tdt-carte {
+  padding: 16px 16px 14px; border: 2.5px solid #2B1D0E; border-radius: 16px;
+  background: #FFFDF8; box-shadow: 5px 5px 0 0 #E2B93B;
+}
+.tdt-carte-titre { display: flex; align-items: center; gap: 8px; }
+.tdt-carte-titre label { font-size: 15px; font-weight: 800; line-height: 1.2; }
+.tdt-carte-titre svg { flex: 0 0 auto; }
+.tdt-carte:first-child .tdt-carte-titre svg { color: #D9826A; }
+.tdt-carte:last-child .tdt-carte-titre svg { color: #C9A227; }
+
+.tdt-valeur { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 6px; }
+.tdt-valeur input {
+  width: 110px; padding: 0; border: 0; background: transparent; color: #2B1D0E;
+  font-size: 48px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.tdt-valeur input:focus-visible { outline: 3px solid #E9A083; outline-offset: 4px; border-radius: 6px; }
+.tdt-valeur span { font-size: 22px; font-weight: 800; }
+.tdt-carte-aide { margin: 0; font-size: 13px; line-height: 1.4; }
+
+.tdt-info {
+  display: flex; align-items: center; gap: 8px; margin: 16px 0 0; padding: 10px 14px;
+  border: 2px solid #2B1D0E; border-radius: 12px; background: #FFFDF8; font-size: 14px;
+}
+.tdt-erreur { margin: 12px 0 0; padding: 10px 14px; border: 2px solid #9B2C1B; border-radius: 12px; color: #9B2C1B; font-size: 14px; font-weight: 700; }
+.tdt-ok { margin: 10px 0 0; font-size: 14px; font-weight: 700; text-align: right; }
+
+.tdt-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 14px; margin-top: 18px; }
+.tdt-actions button {
+  min-height: 52px; border: 2.5px solid #2B1D0E; border-radius: 14px; font-size: 17px; font-weight: 800; cursor: pointer;
+  box-shadow: 4px 4px 0 0 #2B1D0E;
+}
+.tdt-annuler { background: #FFFDF8; color: #2B1D0E; }
+.tdt-enregistrer { background: #E9A083; color: #2B1D0E; }
+.tdt-enregistrer:disabled { opacity: .6; cursor: default; }
+
+@media (max-width: 560px) {
+  .tdt-cartes { grid-template-columns: 1fr; }
+}

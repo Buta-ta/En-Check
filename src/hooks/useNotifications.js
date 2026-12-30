@@ -4,8 +4,11 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import toast from 'react-hot-toast'
 import { emettreToastsRadar } from '../services/radarToastService'
+import HolidayService from '../services/holidayService'
 import { loadNotificationRetardContext } from '../services/notificationRetardContext'
-import { getHeuresMinutesLocales, isValidTimezone } from '../utils/timezoneUtils'
+import { construireRetards } from '../services/retardsService'
+import { allRetardRows } from '../utils/retardsPresentation'
+import { getPartsLocaux, isValidTimezone } from '../utils/timezoneUtils'
 
 const POLLING_INTERVAL = 60000
 const DEFAULT_TITLE = 'En-Check | Administration'
@@ -328,6 +331,10 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               subtitle: libelleNoms(g.noms) || 'Ouvrir les pointages pour examiner',
               count: g.count,
               alerteIds: g.ids,
+              // Détail de chaque alerte regroupée, pour la fenêtre explicative.
+              elements: alertes
+                .filter(a => g.ids.includes(a.id))
+                .map(a => ({ titre: a.titre, employe: a.employe, detail: a.detail, quand: a.quand })),
               typesAlertes: g.ids.map(id => alertes.find(a => a.id === id)?.type || null),
               icon: 'clock',
               color: GRAVITE_COULEUR[g.gravite] || '#3B82F6',
@@ -354,7 +361,7 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
         try {
           let query = supabase
             .from('attendance_conflicts')
-            .select('id, created_at, employees(first_name, last_name), absences(reason)')
+            .select('id, created_at, employees(id, first_name, last_name, photo_url), absences(reason)')
             .eq('status', 'pending')
             .order('created_at', { ascending: false })
             .limit(20)
@@ -375,8 +382,13 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
             const noms = (data || [])
               .map(c => `${c.employees?.first_name || ''} ${c.employees?.last_name || ''}`.trim())
               .filter(Boolean)
+            // Photo de la ligne seulement si une seule personne est concernée.
+            const uniques = new Map((data || []).filter(c => c.employees?.id).map(c => [c.employees.id, c.employees]))
+            const unique = uniques.size === 1 ? [...uniques.values()][0] : null
             allNotifs.push({
               key: `conflits_grp_${(data || []).map(c => c.id).sort().join('_')}`,
+              photoUrl: unique?.photo_url || '',
+              photoNom: unique ? `${unique.first_name || ''} ${unique.last_name || ''}`.trim() : '',
               type: 'conflict',
               priority: 'high',
               category: 'pointages',
@@ -384,6 +396,14 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               title: `${data.length} conflit${data.length > 1 ? 's' : ''} absence/pointage à résoudre`,
               subtitle: libelleNoms(noms) || 'Pointage effectué pendant une absence déclarée',
               count: data.length,
+              // Détail de chaque conflit, pour la fenêtre explicative.
+              elements: data.map(c => ({
+                employe: `${c.employees?.first_name || ''} ${c.employees?.last_name || ''}`.trim() || 'Employé',
+                detail: c.absences?.reason ? `Absence déclarée : ${c.absences.reason}` : 'Absence déclarée',
+                quand: c.created_at,
+                // Photo du salarié concerné (repli : initiales dans la fenêtre).
+                photoUrl: c.employees?.photo_url || '',
+              })),
               icon: 'shield',
               color: '#F97316',
               path: '/pointages',
@@ -416,92 +436,102 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
 
           const { data: candidates, error: employeeError } = await employeesQuery
           if (employeeError || !Array.isArray(candidates)) throw employeeError || new Error('Salariés indisponibles')
-          const { employees, employeeSchedulesMap, defaultScheduleByEnterprise, timezones } =
+          const { employees, timezones } =
             await loadNotificationRetardContext(supabase, candidates || [])
-          const employeeIds = employees.map(e => e.id)
 
-          if (employeeIds.length > 0) {
-            let retardQuery = supabase
-              .from('attendances')
-              .select('id, employee_id, check_time, enterprise_id')
-              .eq('check_type', 'in')
-              .gte('check_time', startOfDay)
-              .lte('check_time', endOfDay)
-              .in('employee_id', employeeIds)
+          if (employees.length > 0) {
+            // Pour un super-admin, le périmètre Retards dépend de la sélection :
+            // entreprise choisie, ou toutes si aucune n’est sélectionnée. Ne pas
+            // laisser enterprise_id (éventuellement ancien) rétrécir la vue globale.
+            const retardEnterpriseId = isSuperAdmin ? adminParams.selectedEnterpriseId : enterpriseId
+            const maintenant = new Date()
+            let jourCible
+            let lignesSql
+            let holidaysByEnterprise
 
-            if (!isSuperAdmin && enterpriseId) {
-              retardQuery = retardQuery.eq('enterprise_id', enterpriseId)
-            } else if (isSuperAdmin && adminParams.selectedEnterpriseId) {
-              retardQuery = retardQuery.eq('enterprise_id', adminParams.selectedEnterpriseId)
+            if (retardEnterpriseId) {
+              const timezone = timezones[retardEnterpriseId]
+              if (!isValidTimezone(timezone)) throw new Error('Fuseau entreprise indisponible')
+
+              // Même journée locale que la page Retards. En UTC, 00:44 à Porto-Novo
+              // est encore la veille : utiliser toISOString() ici décale l’alerte.
+              jourCible = getPartsLocaux(maintenant, timezone).jourISO
+              if (!jourCible) throw new Error('Date locale entreprise indisponible')
+
+              const [holidays, rows] = await Promise.all([
+                HolidayService.getHolidaysForRange(retardEnterpriseId, jourCible, jourCible, { strict: true }),
+                allRetardRows(
+                  supabase
+                    .rpc('encheck_retards_plage', {
+                      p_enterprise: retardEnterpriseId,
+                      p_du: jourCible,
+                      p_au: jourCible,
+                    })
+                    .order('jour')
+                    .order('enterprise_id')
+                    .order('employe_id'),
+                ),
+              ])
+              lignesSql = rows
+              holidaysByEnterprise = {
+                [retardEnterpriseId]: HolidayService.buildHolidaySet(holidays.filter((h) => !h.is_worked)),
+              }
+            } else if (isSuperAdmin) {
+              // En vue globale, la page Retards utilise une date commune (sa date
+              // initiale est le jour UTC) : il n’existe pas un fuseau unique.
+              jourCible = maintenant.toISOString().slice(0, 10)
+              const enterpriseIds = [...new Set(employees.map((employee) => employee.enterprise_id).filter(Boolean))]
+              if (enterpriseIds.length === 0) throw new Error('Entreprises Retards indisponibles')
+
+              const [holidayEntries, rows] = await Promise.all([
+                Promise.all(enterpriseIds.map(async (id) => [
+                  id,
+                  await HolidayService.getHolidaysForRange(id, jourCible, jourCible, { strict: true }),
+                ])),
+                allRetardRows(
+                  supabase
+                    .rpc('encheck_retards_plage', {
+                      p_enterprise: null,
+                      p_du: jourCible,
+                      p_au: jourCible,
+                    })
+                    .order('jour')
+                    .order('enterprise_id')
+                    .order('employe_id'),
+                ),
+              ])
+              const enterpriseIdsSet = new Set(enterpriseIds)
+              lignesSql = rows.filter((row) => enterpriseIdsSet.has(row.enterprise_id))
+              holidaysByEnterprise = Object.fromEntries(holidayEntries.map(([id, holidays]) => [
+                id,
+                HolidayService.buildHolidaySet(holidays.filter((h) => !h.is_worked)),
+              ]))
+            } else {
+              throw new Error('Entreprise Retards indisponible')
             }
 
-            const { data: retardEntries, error: entriesError } = await retardQuery
-              .order('check_time', { ascending: true }).order('id', { ascending: true })
-            if (entriesError || !Array.isArray(retardEntries)) throw entriesError || new Error('Pointages indisponibles')
+            const result = construireRetards(lignesSql, holidaysByEnterprise)
+            const nombreEmployesEnRetard = new Set(result.retards.map((retard) => retard.employee.id)).size
 
-            const retardsAvecNom = []
-
-            ;(employees || []).forEach(employee => {
-              if (!isValidTimezone(timezones[employee.enterprise_id])) return
-              const schedulePerso = employeeSchedulesMap[employee.id]
-              let heureArrivee = null
-              let tolerance = 15
-
-              if (schedulePerso) {
-                if (schedulePerso.use_custom_hours && schedulePerso.custom_start_time) {
-                  heureArrivee = schedulePerso.custom_start_time.slice(0, 5)
-                } else if (schedulePerso.schedule_id && schedulePerso.work_schedule?.enterprise_id === employee.enterprise_id) {
-                  heureArrivee = schedulePerso.work_schedule.start_time?.slice(0, 5) || null
-                  tolerance = schedulePerso.work_schedule.late_tolerance_minutes ?? 15
-                }
-              }
-
-              if (!heureArrivee) {
-                const defaultSchedule = defaultScheduleByEnterprise[employee.enterprise_id]
-                if (defaultSchedule) {
-                  heureArrivee = defaultSchedule.start_time?.slice(0, 5) || null
-                  tolerance = defaultSchedule.late_tolerance_minutes ?? 15
-                }
-              }
-
-              if (!heureArrivee) return
-
-              const att = (retardEntries || []).find(a => a.employee_id === employee.id)
-              if (!att) return
-
-              // ⭐ LIVRAISON 04 : heure locale de l'entreprise
-              const { heures: hP, minutes: mP } = getHeuresMinutesLocales(att.check_time, timezones[employee.enterprise_id])
-              const [hA, mA] = heureArrivee.split(':').map(Number)
-
-              const minutesArriveeBase = hA * 60 + mA
-              const minutesArriveeMax = minutesArriveeBase + tolerance
-              const minutesPointage = hP * 60 + mP
-              const retardMinutes = minutesPointage - minutesArriveeBase
-
-              if (minutesPointage > minutesArriveeMax && retardMinutes > 0) {
-                retardsAvecNom.push(employee.id)
-              }
-            })
-
-            if (retardsAvecNom.length > 0) {
+            if (nombreEmployesEnRetard > 0) {
               allNotifs.push({
-                key: `retards_${today}`,
+                key: `retards_${retardEnterpriseId || 'global'}_${jourCible}`,
                 type: 'warning',
                 priority: 'medium',
                 category: 'pointages',
                 // Résumé d'un fait déjà accompli — information, pas un élément
                 // « non résolu » : ne compte pas dans le compteur d'action.
                 actionnable: false,
-                title: `${retardsAvecNom.length} retard${retardsAvecNom.length > 1 ? 's' : ''} aujourd'hui`,
+                title: `${nombreEmployesEnRetard} retard${nombreEmployesEnRetard > 1 ? 's' : ''} aujourd'hui`,
                 subtitle: 'Employés avec planning ayant pointé en retard',
                 icon: 'alert',
                 color: '#EF4444',
                 path: '/retards',
-                timestamp: new Date().toISOString(),
+                timestamp: maintenant.toISOString(),
               })
             }
 
-            log('retards loaded:', retardsAvecNom.length)
+            log('retards loaded:', nombreEmployesEnRetard)
           }
         } catch (e) {
           sourcesPointageDisponibles = false
@@ -779,8 +809,24 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               category: r.family === 'rh' ? 'rh' : 'pointages',
               actionnable: true, title: r.title, subtitle: r.detail || r.recommended_action?.label || '',
               icon: r.family === 'rh' ? 'users' : 'activity', color: r.severity === 'critical' ? '#EF4444' : r.severity === 'warning' ? '#F59E0B' : '#3B82F6',
-              path, timestamp: r.detected_at, read: Boolean(r.read_at), radar: true }
+              path, timestamp: r.detected_at, read: Boolean(r.read_at), radar: true,
+              employeeId: r.target_type === 'employee' ? r.target_id : null,
+              photoNom: r.target_type === 'employee' ? r.title.replace(/^Absence non déclarée : /, '') : '' }
           })
+          // Photo du salarié concerné, pour la fenêtre explicative (repli : initiales).
+          const idsSalaries = [...new Set(radarNotifs.map(n => n.employeeId).filter(Boolean))]
+          if (idsSalaries.length > 0) {
+            try {
+              const { data: salaries } = await supabase.from('employees').select('id, photo_url').in('id', idsSalaries)
+              const photos = new Map((salaries || []).map(s => [s.id, s.photo_url || '']))
+              radarNotifs.forEach(n => {
+                if (n.employeeId) {
+                  n.employePhotoUrl = photos.get(n.employeeId) || ''
+                  n.photoUrl = n.employePhotoUrl
+                }
+              })
+            } catch (e) { log('Photos radar indisponibles:', e?.message) }
+          }
           allNotifs.push(...radarNotifs)
           // Les alertes urgentes/récentes apparaissent aussi en toast une seule fois par admin.
           emettreToastsRadar(radarNotifs, { adminId: adminParams.id, now, toastFn: toast })

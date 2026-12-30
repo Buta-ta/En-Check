@@ -32,6 +32,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 
 import ConfigurationPointeuse from '../../pages/ConfigurationPointeuse'
+import TempsDeTravailPanneau from '../../components/TempsDeTravailPanneau'
+import { calculerEtatBornes } from '../../components/EtatBornes'
 import PostePointage from '../../pages/PostePointage'
 import PageCulturalBand from '../../components/PageCulturalBand'
 import { KorhogoBlasonNuitSvg } from '../../components/KorhogoSvg'
@@ -247,6 +249,9 @@ const ROOT = path.resolve(import.meta.dirname, '../../..')
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
 const PAGE = lire('src/pages/ConfigurationPointeuse.jsx')
+const PANNEAU = lire('src/components/TempsDeTravailPanneau.jsx')
+const MODALE = lire('src/components/TempsDeTravailModale.jsx')
+const MON_ENTREPRISE = lire('src/pages/MonEntreprise.jsx')
 const CSS = lire('src/pages/ConfigurationPointeuse.css')
 const POSTE = lire('src/pages/PostePointage.jsx')
 const POSTE_CSS = lire('src/pages/PostePointage.css')
@@ -338,6 +343,20 @@ async function ouvrir(admin = ADMIN) {
   return hote
 }
 
+async function ouvrirPanneau(entrepriseId) {
+  await act(async () => {
+    racine.render(<TempsDeTravailPanneau entrepriseId={entrepriseId} />)
+  })
+  await laisser()
+  return hote
+}
+
+async function ouvrirBorne(admin = ADMIN) {
+  await ouvrir(admin)
+  await cliquer(bouton('Gérer les bornes'))
+  return hote
+}
+
 async function ouvrirPoste() {
   await act(async () => {
     racine.render(
@@ -422,22 +441,35 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(VERROU).not.toContain("'/pointeuses': 'module_pointeuses'")
   })
 
-  it('garde les quatre vues dans la même page', async () => {
+  it('la page n’a plus d’onglets : le journal s’ouvre depuis la carte des bornes', async () => {
+    //  Demande du 30/12 : plus de sommaire, plus de bandeau de chiffres.
+    await ouvrirBorne()
+    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(0)
+    expect(hote.querySelector('.cp-sommaire')).toBeNull()
+    expect(hote.querySelector('.cp-stele')).toBeNull()
+    expect(onglet('Temps de travail')).toBeUndefined()
+  })
+
+  it('montre deux produits, chacun avec son image, et ouvre sa fenêtre', async () => {
+    //  Demande du 30/12 : la page liste les produits avec une image d'exemple.
+    //  La borne s'ouvre dans une fenêtre ; le poste bascule sur son onglet.
     await ouvrir()
-    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(4)
-    expect(hote.querySelector('.cp-onglet[aria-selected="true"]').textContent).toContain('Pointeuses')
+    const produits = [...hote.querySelectorAll('.cp-produit')]
+    expect(produits).toHaveLength(2)
+    expect(produits[0].textContent).toContain('Borne à badge')
+    expect(produits[1].textContent).toContain('Poste de pointage')
+    expect(produits[0].querySelector('img.cp-produit-image').getAttribute('src')).toBe('/images/produit-borne-badge.png')
+    expect(produits[1].querySelector('img.cp-produit-image').getAttribute('src')).toBe('/images/produit-poste-pointage.png')
 
-    await cliquer(onglet('Journal des envois'))
-    expect(hote.querySelector('#cp-vue-journal')).not.toBeNull()
+    await cliquer(bouton('Gérer les bornes'))
+    expect(hote.querySelector('#cp-fenetre-borne')).not.toBeNull()
+    expect(hote.querySelector('.cp-fenetre-image').getAttribute('src')).toBe('/images/produit-borne-badge.png')
 
-    await cliquer(onglet('Poste de pointage'))
-    expect(hote.querySelector('#cp-vue-poste')).not.toBeNull()
+    await cliquer(hote.querySelector('.cp-fenetre .cp-fermer'))
+    expect(hote.querySelector('#cp-fenetre-borne')).toBeNull()
 
-    //  La quatrième vue : les seuils de pause, réglés par l'entreprise.
-    await cliquer(onglet('Temps de travail'))
-    expect(hote.querySelector('#cp-vue-temps-travail')).not.toBeNull()
-    // les chiffres restent visibles dans toutes les vues
-    expect(hote.querySelectorAll('.cp-stele')).toHaveLength(4)
+    await cliquer(bouton('Gérer le poste'))
+    expect(hote.querySelector('#cp-fenetre-poste')).not.toBeNull()
   })
 
   it('l’onglet Pointeuses porte la supervision des bornes, ouverte au gérant', async () => {
@@ -457,8 +489,8 @@ describe('1. une seule page pour les deux écrans', () => {
     }
     //  Il est rendu dans la vue Pointeuses, avant la note de bas de vue.
     const vuePointeuses = PAGE.slice(
-      PAGE.indexOf("vue === 'pointeuses'"),
-      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+      PAGE.indexOf('{showSupervision && ('),
+      PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     expect(vuePointeuses).toContain('<BornesSupervision')
   })
@@ -488,8 +520,8 @@ describe('1. une seule page pour les deux écrans', () => {
     //  ⚠️ Il est rendu APRÈS la supervision : la lecture d'abord, les gestes
     //  ensuite. Un patron qui ouvre l'onglet voit l'état avant les boutons.
     const vue = PAGE.slice(
-      PAGE.indexOf("vue === 'pointeuses'"),
-      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+      PAGE.indexOf('{showSupervision && ('),
+      PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     expect(vue.indexOf('<BornesSupervision')).toBeLessThan(vue.indexOf('<AdminBornes'))
   })
@@ -499,8 +531,8 @@ describe('1. une seule page pour les deux écrans', () => {
     //  super-admin + MFA. Afficher ces boutons à un gérant lui donnerait
     //  quatre gestes qui échouent tous — une promesse qu'on ne tient pas.
     const vue = PAGE.slice(
-      PAGE.indexOf("vue === 'pointeuses'"),
-      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+      PAGE.indexOf('{showSupervision && ('),
+      PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     const bloc = vue.slice(vue.indexOf('<AdminBornes') - 260, vue.indexOf('<AdminBornes'))
     expect(bloc).toContain('estSuperAdmin &&')
@@ -559,42 +591,47 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(bloc).toContain('.cpa .aa-modal {')
   })
 
-  it('l’onglet Temps de travail est câblé : lecture, bornes, RPC unique, cache', () => {
-    //  Vérifié dans la source : le rendu de cet onglet est couvert par le
-    //  test de l'onglet lui-même (présence de #cp-vue-temps-travail) et par
-    //  `seuilsPause.test.js` pour la logique.
-    expect(PAGE).toContain("rpc('encheck_seuils_pause'")
-    expect(PAGE).toContain("rpc('encheck_seuil_ecrire'")
-    expect(PAGE).toContain('validerSeuilsPause(')
+  it('le temps de travail est câblé dans le panneau : lecture, bornes, RPC unique, cache', () => {
+    //  Le panneau porte la logique ; la page Configuration ne la garde plus.
+    expect(PANNEAU).toContain("rpc('encheck_seuils_pause'")
+    expect(PANNEAU).toContain("rpc('encheck_seuil_ecrire'")
+    expect(PANNEAU).toContain('validerSeuilsPause(')
     //  Cache invalidé après écriture : sinon les pages ouvertes gardent
     //  l'ancien chiffre jusqu'au rechargement.
-    expect(PAGE).toContain('invaliderCacheSeuils(selectedEntId)')
-    //  Lecture paresseuse : on ne lit les seuils qu'en arrivant sur l'onglet.
-    expect(PAGE).toMatch(/vue === 'temps-travail' && selectedEntId/)
+    expect(PANNEAU).toContain('invaliderCacheSeuils(entrepriseId)')
+    expect(PAGE).not.toContain("rpc('encheck_seuils_pause'")
+  })
+
+  it('la fenêtre s’ouvre depuis Mon entreprise, comme les voyants', () => {
+    expect(MODALE).toContain('showModal()')
+    expect(MODALE).toContain('<TempsDeTravailPanneau')
+    expect(MON_ENTREPRISE).toContain('TempsDeTravailModale')
+    expect(MON_ENTREPRISE).toContain('Temps de travail</span>')
+    expect(MON_ENTREPRISE).toContain("searchParams.get('ouvrir') === 'temps-travail'")
   })
 
   it('chaque champ de seuil est décrit par un texte qui existe vraiment', () => {
     //  Un `aria-describedby` qui pointe dans le vide est pire que rien :
     //  le lecteur d'écran annonce un champ muet, et personne ne le voit
     //  à l'œil. On vérifie donc la cible, pas seulement l'attribut.
-    const cibles = [...PAGE.matchAll(/aria-describedby="([^"]+)"/g)]
+    const cibles = [...PANNEAU.matchAll(/aria-describedby="([^"]+)"/g)]
       .flatMap((m) => m[1].split(/\s+/))
     expect(cibles.length).toBeGreaterThanOrEqual(4)
     for (const id of cibles) {
-      expect(PAGE, `la cible #${id} doit exister`).toMatch(
+      expect(PANNEAU, `la cible #${id} doit exister`).toMatch(
         new RegExp(`id="${id}"`),
       )
     }
     //  Et chaque identifiant n'est posé qu'une fois dans la page.
-    const ids = [...PAGE.matchAll(/\bid="(cp-[^"]+)"/g)].map((m) => m[1])
+    const ids = [...PANNEAU.matchAll(/\bid="(cp-[^"]+)"/g)].map((m) => m[1])
     expect(ids.length).toBe(new Set(ids).size)
   })
 
-  it('l’aperçu est calculé, pas écrit : changer un seuil change la démonstration', () => {
-    //  Trois cas, trois verdicts. Un aperçu figé mentirait dès la 1re saisie.
-    expect(PAGE).toContain('function apercuSeuils(')
-    expect(PAGE).toContain('apercuSeuils(saisieSeuils)')
-    expect(PAGE).not.toMatch(/Normale · dépassement 8/)
+  it('la fenêtre reste sobre, comme la maquette : pas d’aperçu ni de bornes de charge', () => {
+    //  Demande du 30/12 : trop de texte. Deux cartes, une ligne d’information.
+    expect(PANNEAU).not.toContain('apercuSeuils')
+    expect(PANNEAU).not.toContain('encheck_seuil_charge_ecrire')
+    expect(PANNEAU).toContain('Sans planning, seule la durée maximale s’applique.')
   })
 })
 
@@ -748,16 +785,16 @@ describe('3. les contrats du registre', () => {
 
 describe('4. les gestes du registre', () => {
   it('compte les machines réelles et les montre', async () => {
-    await ouvrir()
-    const chiffres = [...hote.querySelectorAll('.cp-stele-nombre')].map((n) => n.textContent)
-    expect(chiffres).toEqual(['1', '1', '1', '1'])
+    await ouvrirBorne()
+    const chiffres = hote.querySelector('.cp-produit-chiffre').textContent
+    expect(chiffres).toContain('1 enregistrée')
+    expect(chiffres).toContain('1 en ligne')
     expect(hote.textContent).toContain('Pointeuse entrée dépôt')
     expect(hote.textContent).toContain('AANF123456789')
-    expect(hote.textContent).toContain('Africa/Douala')
   })
 
   it('enregistre une pointeuse et affiche sa clé', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(bouton('Enregistrer une pointeuse'))
     await ecrire(hote.querySelector('.cp-fenetre input'), 'AANF987654321')
     await ecrire(hote.querySelectorAll('.cp-fenetre input')[1], 'Pointeuse atelier')
@@ -774,7 +811,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('refuse un numéro de série vide, sans appeler le serveur', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(bouton('Enregistrer une pointeuse'))
     await cliquer(bouton('Enregistrer et afficher la clé'))
 
@@ -783,7 +820,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('met une machine en pause, puis la réactive', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(lienDans(carteMachine('Pointeuse entrée dépôt'), 'Mettre en pause'))
 
     expect(dernier('update', 'adms_devices').payload.is_active).toBe(false)
@@ -795,7 +832,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('supprime une machine après confirmation, et seulement alors', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(lienDans(carteMachine('Pointeuse entrée dépôt'), 'Supprimer'))
     expect(faux.journal.some((e) => e.action === 'delete')).toBe(false)
 
@@ -805,7 +842,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('propose la pause plutôt que la suppression destructive', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(lienDans(carteMachine('Pointeuse entrée dépôt'), 'Supprimer'))
     await cliquer(bouton('Mettre en pause plutôt'))
 
@@ -814,8 +851,8 @@ describe('4. les gestes du registre', () => {
   })
 
   it('montre le journal et signale les numéros non attribués', async () => {
-    await ouvrir()
-    await cliquer(onglet('Journal des envois'))
+    await ouvrirBorne()
+    await cliquer(bouton('Journal des envois'))
 
     const lignes = hote.querySelectorAll('.cp-tableau tbody tr')
     expect(lignes).toHaveLength(1)
@@ -826,8 +863,8 @@ describe('4. les gestes du registre', () => {
   })
 
   it('dit les chiffres et les états en français, sans nom technique', async () => {
-    await ouvrir(SUPER)
-    await cliquer(onglet('Poste de pointage'))
+    await ouvrirBorne(SUPER)
+    await cliquer(bouton('Gérer le poste'))
     const texte = hote.textContent
     expect(texte).not.toMatch(/pagne|teint|métier à perles|collier de perles|atelier/i)
     expect(texte).not.toMatch(/adms_devices|adms_log|face_enrollments|supabase/i)
@@ -842,19 +879,19 @@ describe('4. les gestes du registre', () => {
 describe('5. le poste de pointage', () => {
   it('donne le code de l’entreprise à saisir sur la borne', async () => {
     await ouvrir()
-    await cliquer(onglet('Poste de pointage'))
+    await cliquer(bouton('Gérer le poste'))
 
     expect(hote.querySelector('.cp-code').textContent).toContain('ENC-229')
-    expect(hote.textContent).toContain('Cet appareil n’est pas encore une borne')
+    expect(hote.textContent).toContain('Cet appareil n’est pas encore installé')
     // on peut ouvrir l'écran du poste depuis la page
     expect(PAGE).toContain("navigate('/poste')")
   })
 
   it('installe cet appareil, et le retient', async () => {
     await ouvrir()
-    await cliquer(onglet('Poste de pointage'))
+    await cliquer(bouton('Gérer le poste'))
 
-    await ecrire(hote.querySelector('#cp-vue-poste input'), 'ENC-229')
+    await ecrire(hote.querySelector('.cp-poste-fenetre input'), 'ENC-229')
     await cliquer(bouton('Installer cet appareil'))
 
     const retenu = JSON.parse(localStorage.getItem(CLE_POSTE))
@@ -862,29 +899,29 @@ describe('5. le poste de pointage', () => {
     expect(retenu.nom).toBe('Kossi & Fils SARL')
     expect(retenu.code).toBe('ENC-229')
     expect(retenu.device_id).toMatch(/^poste-/)
-    expect(hote.textContent).toContain('Poste installé ici')
-    expect(hote.textContent).toContain('Détacher cet appareil')
+    expect(hote.textContent).toContain('Installé ici')
+    expect(hote.textContent).toContain('Détacher')
   })
 
   it('détache l’appareil quand on le demande', async () => {
     await ouvrir()
-    await cliquer(onglet('Poste de pointage'))
-    await ecrire(hote.querySelector('#cp-vue-poste input'), 'ENC-229')
+    await cliquer(bouton('Gérer le poste'))
+    await ecrire(hote.querySelector('.cp-poste-fenetre input'), 'ENC-229')
     await cliquer(bouton('Installer cet appareil'))
 
-    await cliquer(bouton('Détacher cet appareil'))
+    await cliquer(bouton('Détacher'))
     expect(localStorage.getItem(CLE_POSTE)).toBeNull()
-    expect(hote.textContent).toContain('Cet appareil n’est pas encore une borne')
+    expect(hote.textContent).toContain('Cet appareil n’est pas encore installé')
   })
 
   it('affiche un refus lisible quand le code ne vaut rien', async () => {
     await ouvrir()
-    await cliquer(onglet('Poste de pointage'))
-    await ecrire(hote.querySelector('#cp-vue-poste input'), 'RIEN')
+    await cliquer(bouton('Gérer le poste'))
+    await ecrire(hote.querySelector('.cp-poste-fenetre input'), 'RIEN')
     await cliquer(bouton('Installer cet appareil'))
 
     // la fausse base ne connaît que ENC-229 : on simule un refus propre
-    expect(hote.querySelector('.cp-erreur') || hote.textContent.includes('Poste installé ici')).toBeTruthy()
+    expect(hote.querySelector('.cp-erreur') || hote.textContent.includes('Installé ici')).toBeTruthy()
   })
 })
 
@@ -976,8 +1013,6 @@ describe('7. les règles de dessin', () => {
     expect(CSS).toMatch(/\.cp-depannage-chevron/)
     expect(CSS).toMatch(/\.cp-onglet\[aria-selected='true'\]/)
     expect(CSS).toMatch(/\.cp-sceau/)
-    expect(PAGE).toContain('role="tablist"')
-    expect(PAGE).toContain('role="tabpanel"')
   })
 
   it('a un chargement dessiné, pas une roue photo', () => {
@@ -988,7 +1023,7 @@ describe('7. les règles de dessin', () => {
 
   it('rend le rail partagé et pilote les données depuis le choix du rail', async () => {
     faux.tables.adms_devices.push(machine({ id: 'dev-2', enterprise_id: 'ent-2', label: 'Machine Adjovi', serial_number: 'AUTRE-001' }))
-    await ouvrir(SUPER)
+    await ouvrirBorne(SUPER)
     expect(hote.querySelector('.coque-admin > .sb > .sb-rail')).not.toBeNull()
     expect(hote.querySelector('.coque-admin > .coque-admin-page > .cp-page')).not.toBeNull()
     expect(hote.querySelector('.cp-theme')).toBeNull()
@@ -1022,10 +1057,9 @@ describe('7. les règles de dessin', () => {
 
   it('ne laisse pas une réponse tardive remettre les données de l’entreprise quittée', async () => {
     faux.tables.adms_devices.push(machine({ id: 'dev-2', enterprise_id: 'ent-2', label: 'Machine Adjovi' }))
-    await ouvrir(SUPER)
+    await ouvrirBorne(SUPER)
     let relacher
     faux.delaiRegistre = new Promise(resolve => { relacher = resolve })
-    await cliquer(bouton('Actualiser'))
     await choisirEntreprise('ent-2')
     expect(carteMachine('Machine Adjovi')).toBeTruthy()
     await act(async () => { relacher(); await faux.delaiRegistre })
@@ -1039,11 +1073,10 @@ describe('7. les règles de dessin', () => {
       { enterprise_id: 'ent-1', cle: 'pause_tolerance_minutes', valeur: '10' },
       { enterprise_id: 'ent-2', cle: 'pause_tolerance_minutes', valeur: '25' },
     ]
-    await ouvrir(SUPER)
     let relacher
     faux.delaiSeuils = new Promise(resolve => { relacher = resolve })
-    await cliquer(onglet('Temps de travail'))
-    await choisirEntreprise('ent-2')
+    await ouvrirPanneau('ent-1')
+    await ouvrirPanneau('ent-2')
     const tolerance = () => hote.querySelector('input[aria-describedby="cp-seuil-tol-aide cp-seuil-erreur"]')
     expect(tolerance()?.value).toBe('25')
     await act(async () => { relacher(); await faux.delaiSeuils })
@@ -1052,7 +1085,7 @@ describe('7. les règles de dessin', () => {
   })
 
   it('efface la clé affichée quand on change d’entreprise', async () => {
-    await ouvrir(SUPER)
+    await ouvrirBorne(SUPER)
     await cliquer(bouton('Enregistrer une pointeuse'))
     await ecrire(hote.querySelector('input[placeholder="AANF123456789"]'), 'NOUVEAU001')
     await cliquer(bouton('Enregistrer et afficher la clé'))
@@ -1094,5 +1127,37 @@ describe('7. les règles de dessin', () => {
     expect(CSS).toContain('@media (prefers-reduced-motion: reduce)')
     expect(CSS).toMatch(/\.cp-bouton,\s*\n\.cp-bouton-creux \{[^}]*height: 34px/)
     expect(POSTE_CSS).toMatch(/\.pp-bouton,[\s\S]{0,400}min-height: 44px/)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════
+// 8. L'EN-TÊTE : titre penché, icône de borne, pastille d'état
+// ═══════════════════════════════════════════════════════════
+
+describe('8. l’en-tête de la page', () => {
+  it('la pastille montre l’état des bornes en quatre cas', () => {
+    expect(calculerEtatBornes(0, 0).etat).toBe('aucune')
+    expect(calculerEtatBornes(0, 2).texte).toBe('Hors ligne')
+    expect(calculerEtatBornes(1, 2)).toMatchObject({ etat: 'partielle', texte: '1 / 2 en ligne', voyants: [true, false] })
+    expect(calculerEtatBornes(2, 2)).toMatchObject({ etat: 'en-ligne', texte: '2 / 2 en ligne', voyants: [true, true] })
+  })
+
+  it('la supervision des bornes s’ouvre dans sa fenêtre, depuis la carte des bornes', async () => {
+    await ouvrir()
+    expect(hote.querySelector('#cp-fenetre-supervision')).toBeNull()
+    await cliquer(bouton('Supervision des bornes'))
+    expect(hote.querySelector('#cp-fenetre-supervision')).not.toBeNull()
+    expect(hote.querySelector('.cp-bornes')).not.toBeNull()
+    expect(hote.querySelector('.cp-fenetre--large')).not.toBeNull()
+  })
+
+  it('le titre est penché, son trait suit l’inclinaison, et l’icône est la borne', () => {
+    expect(PAGE).toContain('cp-titre--penche')
+    expect(PAGE).toContain("import BorneIcone from '../components/BorneIcone'")
+    expect(PAGE).toContain('<EtatBornes enLigne={stats.enLigne} total={stats.machines} />')
+    expect(PAGE).not.toContain('aucune machine en ligne')
+    const bloc = CSS.slice(CSS.indexOf('.cp-titre--penche {'), CSS.indexOf('.cp-titre--penche {') + 500)
+    expect(bloc).toContain('rotate(-3deg)')
+    expect(CSS).toContain('.cp-titre--penche::after')
   })
 })

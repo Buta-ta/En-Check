@@ -12,6 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
+import { explicationNotification, initialesEmploye } from '../lib/explicationNotification'
 import {
   AlertTriangle, Bell, Building2, CalendarDays, CalendarOff, Check,
   CheckCheck, ChevronRight, Clock, Coffee, FileText, MapPin, Megaphone,
@@ -63,7 +64,6 @@ const CATEGORIES = {
   pointages: 'Pointages',
   planning: 'Planning',
   rh: 'RH',
-  commercial: 'Commercial',
   system: 'Système',
 }
 
@@ -133,16 +133,9 @@ export function ListeNotifications({
 
   const ouvrirNotification = (notification) => {
     if (markAsRead) markAsRead(notification.key)
-    if (notification.category === 'assiduite') {
-      setSelection(notification)
-      setDetailOuvert(true)
-      return
-    }
-    if (onFermer) onFermer()
-    if (notification.path) {
-      if (onNavigate) onNavigate()
-      navigate(notification.path)
-    }
+    // Chaque annonce s'explique d'abord ; la page n'est ouverte qu'à la demande.
+    setSelection(notification)
+    setDetailOuvert(true)
   }
 
   const quitterLeDetailVers = (notification) => {
@@ -194,7 +187,15 @@ export function ListeNotifications({
                 >
                   {/* Le ×N est accroché à l'icône, pas au titre : il dit combien d'éléments sont regroupés. */}
                   <span className="cloche-item-medaillon">
-                    <Icone size={18} aria-hidden="true" />
+                    {notification.photoNom ? (
+                      notification.photoUrl ? (
+                        <img className="cloche-item-photo" src={notification.photoUrl} alt={`Photo de ${notification.photoNom}`} />
+                      ) : (
+                        <span className="cloche-item-photo cloche-item-initiales" aria-hidden="true">{initialesEmploye(notification.photoNom)}</span>
+                      )
+                    ) : (
+                      <Icone size={18} aria-hidden="true" />
+                    )}
                     {notification.count > 1 && (
                       <span className="cloche-item-compteur" aria-label={`${notification.count} éléments regroupés`}>
                         ×{notification.count}
@@ -249,9 +250,53 @@ export function ListeNotifications({
               </button>
             </header>
             <div className="cloche-fenetre-corps">
-              <h2 id="cloche-detail-titre">{selection.title}</h2>
-              <p>{selection.subtitle}</p>
-              <p className="cloche-fenetre-meta">{tempsEcoule(selection.timestamp)}</p>
+              {(() => {
+                const explication = explicationNotification(selection)
+                return (
+                  <>
+                    <h2 id="cloche-detail-titre">{explication.titre}</h2>
+                    <p className="cloche-fenetre-meta">
+                      {explication.quandAnnonce ? `Signalé le ${explication.quandAnnonce}` : ''}
+                      {' · '}{tempsEcoule(selection.timestamp)}
+                    </p>
+                    <section className="cloche-explication">
+                      <h3>Ce qui s’est passé</h3>
+                      <p>{explication.quoi || 'Aucun détail supplémentaire.'}</p>
+                    </section>
+                    <section className="cloche-explication">
+                      <h3>Pourquoi c’est signalé</h3>
+                      <p>{explication.pourquoi}</p>
+                    </section>
+                    <section className="cloche-explication">
+                      <h3>Personnes ou journées concernées</h3>
+                      {explication.listeDisponible ? (
+                        <ul className="cloche-explication-liste">
+                          {explication.elements.map((element, index) => (
+                            <li key={index} className="cloche-explication-ligne">
+                              {element.photoUrl ? (
+                                <img className="cloche-explication-photo" src={element.photoUrl} alt={`Photo de ${element.employe || 'l’employé'}`} />
+                              ) : (
+                                <span className="cloche-explication-photo cloche-explication-initiales" aria-hidden="true">
+                                  {initialesEmploye(element.employe)}
+                                </span>
+                              )}
+                              <span className="cloche-explication-texte">
+                                <strong>{element.employe || 'Employé'}</strong>
+                                {element.detail && <span>{element.detail}</span>}
+                                {element.quand && <span className="cloche-explication-quand">{element.quand}</span>}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="cloche-explication-vide">
+                          La liste détaillée n’est pas disponible ici. Ouvrez la page indiquée pour la voir.
+                        </p>
+                      )}
+                    </section>
+                  </>
+                )
+              })()}
             </div>
             <footer className="cloche-fenetre-pied">
               {selection.path && (

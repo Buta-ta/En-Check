@@ -26,49 +26,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy,
-  Download, Eye, EyeOff, FileJson, Gauge, Info, KeyRound, MonitorSmartphone,
-  PauseCircle, PlayCircle, Plus, Radio, RefreshCw, Server, Tablet,
-  Trash2, Wifi, WifiOff, X,
+  AlertTriangle, ArrowLeft, Building2, Check, CheckCircle2, Copy, Download, Eye, EyeOff, FileJson, Info, KeyRound, MonitorSmartphone, PauseCircle, PlayCircle, Plus, Radio, Server, Tablet, Trash2, Wifi, WifiOff, X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
-import { KorhogoBlasonNuitSvg } from '../components/KorhogoSvg'
+import BorneIcone from '../components/BorneIcone'
+import EtatBornes from '../components/EtatBornes'
 import { useTheme } from '../contexts/ThemeContext'
 import { lirePoste, installerPoste, oublierPoste } from '../lib/postePointage'
 import BornesSupervision from '../components/bornes/BornesSupervision'
 import AdminBornes from '../components/AdminBornes'
-import {
-  BORNES_SEUILS_PAUSE, invaliderCacheSeuils, validerSeuilsPause,
-  SEUILS_CHARGE_USAGE, chargerSeuilsPointage, validerSeuilsCharge,
-} from '../services/seuilsPointage'
 import './ConfigurationPointeuse.css'
 
 // Une machine est en ligne si elle s'est manifestée depuis moins de dix
 // minutes : elle interroge le receveur toutes les dix à trente secondes.
 const SEUIL_EN_LIGNE_MIN = 10
 
-//  Les valeurs d'usage des deux seuils de pause — celles que le moteur
-//  applique quand l'entreprise n'a rien réglé. Elles sont aussi semées en base
-//  (`20261105000001`), et `SEUILS_PAR_DEFAUT` les porte ; recopiées ici pour
-//  que « Revenir aux valeurs d'usage » n'ait pas à charger un module de paie.
-const SEUILS_USAGE = { tolerance: 15, max: 120 }
-
-const VUES = [
-  { cle: 'pointeuses', libelle: 'Pointeuses', icone: Server },
-  { cle: 'journal', libelle: 'Journal des envois', icone: Radio },
-  { cle: 'poste', libelle: 'Poste de pointage', icone: MonitorSmartphone },
-  //  « Temps de travail » : les deux seuils de pause, réglés par l'entreprise.
-  //  Ils vivent ici parce que c'est le seul écran d'administration dont
-  //  l'admin d'entreprise est propriétaire (AdminRoute simple), et parce que
-  //  c'est là qu'on vient chercher la mécanique de la pointeuse. Une page
-  //  « Réglages » dédiée n'existe pas dans le produit — et la créer pour deux
-  //  champs ferait entrer une septième section dans la barre latérale.
-  { cle: 'temps-travail', libelle: 'Temps de travail', icone: Gauge },
-]
 
 function depuis(iso) {
   if (!iso) return null
@@ -92,55 +68,6 @@ function dateHeure(iso) {
   })
 }
 
-/**
- * L'aperçu de l'onglet « Temps de travail » : ce que les deux seuils font à
- * une pause prévue de 90 minutes. Les trois cas sont CALCULÉS à partir des
- * champs — un seuil qu'on change change la démonstration, sinon l'aperçu
- * mentirait dès la première saisie.
- *
- *   · sous la tolérance  → « Normale » (dépassement chiffré) ;
- *   · au-delà de la tolérance, sous le plafond → « Dépassement » ;
- *   · au-delà du plafond → « Très longue » (c'est le plafond qui alerte).
- *
- * Le plafond l'emporte : une pause de 2 h 05 sur 90 prévues est « très
- * longue », pas « dépassement doublé ». Un fait, une alerte.
- */
-function apercuSeuils({ tolerance, max }) {
-  const prevue = 90
-  const tol = Number(tolerance)
-  const plafond = Number(max)
-  const heures = (min) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`
-
-  // Trois durées choisies pour tomber de part et d'autre des seuils saisis.
-  const cas = [
-    { min: prevue + 8 },
-    { min: prevue + (Number.isFinite(tol) ? Math.max(1, tol + 6) : 21) },
-    { min: Math.max(prevue + 36, (Number.isFinite(plafond) ? plafond : 120) + 5) },
-  ]
-
-  return cas.map(({ min }) => {
-    const depasse = min - prevue
-    if (Number.isFinite(plafond) && min > plafond) {
-      return {
-        duree: heures(min),
-        badge: `Très longue · au-delà de ${plafond}`,
-        ton: 'absent',
-      }
-    }
-    if (Number.isFinite(tol) && depasse > tol) {
-      return {
-        duree: heures(min),
-        badge: `Dépassement · ${depasse} min`,
-        ton: 'retard',
-      }
-    }
-    return {
-      duree: heures(min),
-      badge: `Normale · dépassement ${depasse} min`,
-      ton: 'present',
-    }
-  })
-}
 
 function dateCourte(iso) {
   if (!iso) return '—'
@@ -226,7 +153,7 @@ function Chargement({ texte = 'Chargement du registre…', note = 'Les machines 
   )
 }
 
-function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit = false }) {
+function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit = false, large = false }) {
   return (
     <div
       className="cp-voile"
@@ -235,7 +162,7 @@ function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit =
       }}
     >
       <div
-        className={`cp-fenetre${etroit ? ' cp-fenetre--etroit' : ''}`}
+        className={`cp-fenetre${etroit ? ' cp-fenetre--etroit' : ''}${large ? ' cp-fenetre--large' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
@@ -274,7 +201,6 @@ export default function ConfigurationPointeuse() {
   const [entreprisesChargees, setEntreprisesChargees] = useState(false)
   const [selectedEntId, setSelectedEntId] = useState(null)
   const demandeRegistre = useRef(0)
-  const demandeSeuils = useRef(0)
 
   const [entreprise, setEntreprise] = useState(null)
   const [appareils, setAppareils] = useState([])
@@ -283,30 +209,12 @@ export default function ConfigurationPointeuse() {
   const [loading, setLoading] = useState(true)
   const [rafraichir, setRafraichir] = useState(false)
 
-  const [vue, setVue] = useState(() => VUES.some((item) => item.cle === vueInitiale) ? vueInitiale : 'pointeuses')
-
-  // ── Temps de travail : les deux seuils de pause ───────────────────────────
-  //  `seuils` garde ce que le serveur dit ; `saisieSeuils` ce que l'admin tape.
-  //  Deux états distincts, parce qu'un champ vidé n'est pas une valeur à
-  //  envoyer — on ne l'écrase pas en base, on le montre en erreur.
-  const [seuils, setSeuils] = useState(null)
-  const [seuilsErreur, setSeuilsErreur] = useState(null)
-  const [saisieSeuils, setSaisieSeuils] = useState({ tolerance: '', max: '' })
-  const [erreurSaisie, setErreurSaisie] = useState(null)
-  const [enregistrementSeuils, setEnregistrementSeuils] = useState(false)
-  const [avisSeuils, setAvisSeuils] = useState(null)
-
-  // ── Temps de travail : les bornes du taux de charge (faille n°5) ──────────
-  //  Ces deux réglages existaient en base depuis F4 sans écran. Ils décident
-  //  seulement si un message apparaît dans le bandeau : ce ne sont PAS des
-  //  seuils de paie.
-  const [charge, setCharge] = useState(null)
-  const [saisieCharge, setSaisieCharge] = useState({ surcharge: '', sousUtilisation: '' })
-  const [erreurCharge, setErreurCharge] = useState(null)
-  const [enregistrementCharge, setEnregistrementCharge] = useState(false)
-  const [avisCharge, setAvisCharge] = useState(null)
 
   const [showAjout, setShowAjout] = useState(false)
+  const [showBorne, setShowBorne] = useState(false)
+  const [showJournal, setShowJournal] = useState(false)
+  const [showSupervision, setShowSupervision] = useState(false)
+  const [showPoste, setShowPoste] = useState(vueInitiale === 'poste')
   const [form, setForm] = useState({ serial: '', label: '' })
   const [enregistrement, setEnregistrement] = useState(false)
   const [secretCree, setSecretCree] = useState(null)
@@ -447,186 +355,9 @@ export default function ConfigurationPointeuse() {
     setRafraichir(false)
   }, [marquer])
 
-  // ── les deux seuils de pause : lecture ────────────────────────────────────
-  //  On ne lit qu'en arrivant sur l'onglet : la page s'ouvre sur les pointeuses
-  //  neuf fois sur dix, et un appel de plus au chargement serait payé pour tous.
-  const chargerSeuils = useCallback(async (entId) => {
-    if (!entId) return
-    const demande = ++demandeSeuils.current
-    setSeuilsErreur(null)
-    const { data, error } = await supabase.rpc('encheck_seuils_pause', { p_enterprise: entId })
-    if (demande !== demandeSeuils.current) return
-    if (error) {
-      console.warn('[Configuration pointeuse] seuils de pause indisponibles :', error.message)
-      setSeuilsErreur(
-        'Les seuils ne peuvent pas être lus pour le moment. Les valeurs d’usage restent '
-        + 'appliquées par le moteur : rien n’est cassé, seul ce réglage est indisponible.',
-      )
-      setSeuils(null)
-      return
-    }
-    const lu = data || {}
-    setSeuils(lu)
-    setSaisieSeuils({
-      tolerance: String(lu.tolerance_minutes ?? ''),
-      max: String(lu.max_minutes ?? ''),
-    })
-    setErreurSaisie(null)
-    setAvisSeuils(null)
-  }, [])
-
-  useEffect(() => {
-    if (vue === 'temps-travail' && selectedEntId) chargerSeuils(selectedEntId)
-  }, [vue, selectedEntId, chargerSeuils])
-
-  // ── les bornes du taux de charge : lecture ────────────────────────────────
-  //  On lit par le service déjà utilisé partout (`chargerSeuilsPointage`) :
-  //  il applique déjà la règle « l'entreprise écrase le global ». Réécrire
-  //  cette résolution ici aurait fait une deuxième vérité.
-  const chargerCharge = useCallback(async (entId) => {
-    if (!entId) return
-    setErreurCharge(null)
-    try {
-      const lus = await chargerSeuilsPointage(entId, { force: true })
-      const sur = lus.surchargePourcent ?? SEUILS_CHARGE_USAGE.surcharge
-      const sous = lus.sousUtilisationPourcent ?? SEUILS_CHARGE_USAGE.sousUtilisation
-      setCharge({ surcharge: sur, sousUtilisation: sous, chargement: lus.chargement })
-      setSaisieCharge({ surcharge: String(sur), sousUtilisation: String(sous) })
-      setAvisCharge(null)
-    } catch (e) {
-      console.warn('[Configuration pointeuse] bornes de charge indisponibles :', e?.message)
-      setErreurCharge(
-        'Les bornes du taux de charge ne peuvent pas être lues pour le moment. Les valeurs '
-        + 'd’usage (110 % et 70 %) restent appliquées par le moteur : rien n’est cassé.',
-      )
-      setCharge(null)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (vue === 'temps-travail' && selectedEntId) chargerCharge(selectedEntId)
-  }, [vue, selectedEntId, chargerCharge])
-
-  // ── enregistrer : bornes d'abord, réseau ensuite, cache invalidé après ────
-  const enregistrerSeuils = async () => {
-    if (!selectedEntId || enregistrementSeuils) return
-    const verdict = validerSeuilsPause({
-      toleranceMinutes: saisieSeuils.tolerance,
-      maxMinutes: saisieSeuils.max,
-    })
-    if (!verdict.ok) {
-      setErreurSaisie(verdict.erreur)
-      setAvisSeuils(null)
-      return
-    }
-
-    setErreurSaisie(null)
-    setEnregistrementSeuils(true)
-    try {
-      const { data, error } = await supabase.rpc('encheck_seuil_ecrire', {
-        p_enterprise: selectedEntId,
-        p_tolerance: verdict.valeurs.toleranceMinutes,
-        p_max: verdict.valeurs.maxMinutes,
-      })
-      if (error) {
-        // Le message de la base est déjà en français et nomme la règle refusée.
-        setErreurSaisie(error.message || 'L’enregistrement a été refusé.')
-        setAvisSeuils(null)
-        return
-      }
-
-      //  Le cache de `seuilsPointage` vit en mémoire : sans cette ligne, les
-      //  pages déjà ouvertes (Pointages, Rapports) gardent l'ancien chiffre
-      //  jusqu'au rechargement — le défaut se voit en production, pas en recette.
-      invaliderCacheSeuils(selectedEntId)
-
-      setAvisSeuils({
-        tolerance: verdict.valeurs.toleranceMinutes,
-        max: verdict.valeurs.maxMinutes,
-        auteur: data?.auteur || null,
-        majLe: data?.maj_le || new Date().toISOString(),
-      })
-      await chargerSeuils(selectedEntId)
-    } catch (error) {
-      setErreurSaisie(error.message || 'L’enregistrement a échoué.')
-      setAvisSeuils(null)
-    } finally {
-      setEnregistrementSeuils(false)
-    }
-  }
-
-  // ── les bornes du taux de charge : enregistrement ─────────────────────────
-  const enregistrerCharge = async () => {
-    if (!selectedEntId || enregistrementCharge) return
-    //  Bornes AVANT le réseau : l'écran ne laisse pas partir ce que la base
-    //  refusera, et le message nomme la règle plutôt qu'un code d'erreur.
-    const verdict = validerSeuilsCharge({
-      surchargePourcent: saisieCharge.surcharge,
-      sousUtilisationPourcent: saisieCharge.sousUtilisation,
-    })
-    if (!verdict.ok) {
-      setErreurCharge(verdict.erreur)
-      setAvisCharge(null)
-      return
-    }
-
-    setErreurCharge(null)
-    setEnregistrementCharge(true)
-    const { data, error } = await supabase.rpc('encheck_seuil_charge_ecrire', {
-      p_enterprise: selectedEntId,
-      p_surcharge_pct: verdict.valeurs.surchargePourcent,
-      p_sous_util_pct: verdict.valeurs.sousUtilisationPourcent,
-    })
-    setEnregistrementCharge(false)
-
-    if (error) {
-      //  Le message de la base est déjà en français et nomme la règle refusée.
-      setErreurCharge(error.message || 'L’enregistrement a été refusé.')
-      setAvisCharge(null)
-      return
-    }
-
-    //  Le cache mémoire porte aussi ces deux clés : sans cette ligne, les
-    //  pages déjà ouvertes gardent l'ancien chiffre jusqu'au rechargement.
-    invaliderCacheSeuils(selectedEntId)
-    await chargerSeuilsPointage(selectedEntId, { force: true })
-
-    setAvisCharge({
-      surcharge: verdict.valeurs.surchargePourcent,
-      sousUtilisation: verdict.valeurs.sousUtilisationPourcent,
-      auteur: data?.auteur || null,
-      majLe: data?.maj_le || new Date().toISOString(),
-    })
-    await chargerCharge(selectedEntId)
-  }
-
-  const revenirAuxValeursDusageCharge = () => {
-    setSaisieCharge({
-      surcharge: String(SEUILS_CHARGE_USAGE.surcharge),
-      sousUtilisation: String(SEUILS_CHARGE_USAGE.sousUtilisation),
-    })
-    setErreurCharge(null)
-    setAvisCharge(null)
-  }
-
-  const revenirAuxValeursDusage = () => {
-    setSaisieSeuils({
-      tolerance: String(SEUILS_USAGE.tolerance),
-      max: String(SEUILS_USAGE.max),
-    })
-    setErreurSaisie(null)
-    setAvisSeuils(null)
-  }
-
   useEffect(() => {
     if (selectedEntId) chargerTout(selectedEntId)
   }, [selectedEntId, chargerTout])
-
-  const actualiser = () => {
-    setRafraichir(true)
-    chargerTout(selectedEntId)
-    if (vue === 'temps-travail') chargerSeuils(selectedEntId)
-  }
 
   // ── les chiffres de la page ──────────────────────────────
   const stats = useMemo(() => {
@@ -1141,21 +872,15 @@ export default function ConfigurationPointeuse() {
     if (!estSuperAdmin) return
     const id = typeof choix === 'string' ? choix : choix?.id
     if (!id || id === selectedEntId || !entreprises.some((e) => e.id === id)) return
-    if (enregistrement || traitement || enregistrementSeuils || installationPoste) {
+    if (enregistrement || traitement || installationPoste) {
       marquer('Attendez la fin de l’opération avant de changer d’entreprise.', 'alerte')
       return
     }
     demandeRegistre.current += 1
-    demandeSeuils.current += 1
     setEntreprise(null)
     setAppareils([])
     setJournal([])
     setSansPin([])
-    setSeuils(null)
-    setSeuilsErreur(null)
-    setErreurSaisie(null)
-    setAvisSeuils(null)
-    setSaisieSeuils({ tolerance: '', max: '' })
     setSecretCree(null)
     setReveles({})
     setCopie(null)
@@ -1212,44 +937,23 @@ export default function ConfigurationPointeuse() {
             <ArrowLeft size={16} />
           </button>
 
-          <KorhogoBlasonNuitSvg size={52} />
+          <BorneIcone size={52} />
 
           <div className="cp-titre-bloc">
             <p className="cp-eyebrow">Collecteurs · pointage</p>
-            <h1 className="cp-titre">Configuration pointeuse<span>.</span></h1>
+            <h1 className="cp-titre cp-titre--penche">Configuration pointeuse<span>.</span></h1>
             <p className="cp-sous-titre">
-              Les machines à badge, leur journal, et l’écran du poste — dans la même pièce.
+              Bornes de pointage et poste de l’entrée.
             </p>
           </div>
 
           <div className="cp-entete-droite">
-            <span className="cp-pastille" title="Machines vues il y a moins de dix minutes">
-              <i aria-hidden="true" data-etat={stats.enLigne > 0 ? 'ok' : 'faible'} />
-              {stats.enLigne > 0
-                ? `${stats.enLigne} machine${stats.enLigne > 1 ? 's' : ''} en ligne`
-                : 'aucune machine en ligne'}
-            </span>
+            <EtatBornes enLigne={stats.enLigne} total={stats.machines} />
           </div>
         </div>
       </header>
 
       <main className="cp-coque">
-        {/* ── le seuil : l'entreprise et son code ── */}
-        <section className="cp-seuil" aria-label="Entreprise">
-          <div className="cp-seuil-entreprise">
-            <span className="cp-seuil-libelle">Entreprise</span>
-            <span className="cp-seuil-nom">{nomAffiche}</span>
-            <span className="cp-seuil-fait">
-              {codeEntreprise
-                ? <>Code <strong>{codeEntreprise}</strong> · </>
-                : <>Code non renseigné · </>}
-              {fuseauRenseigne ? entreprise.timezone : 'fuseau à renseigner'}
-            </span>
-          </div>
-
-
-        </section>
-
         {avis && (
           <p className="cp-avis" data-ton={avis.ton} role="status">
             {avis.ton === 'ok'
@@ -1294,118 +998,96 @@ export default function ConfigurationPointeuse() {
           </div>
         )}
 
-        {/* ── les registres de chiffres ── */}
-        <section className="cp-registres" aria-label="Les chiffres de la configuration pointeuse">
-          {[
-            { icone: Server, ton: 'ocre', valeur: stats.machines, libelle: 'Pointeuses', note: stats.enPause > 0 ? `${stats.enPause} en pause` : 'toutes en service' },
-            { icone: Wifi, ton: 'ok', valeur: stats.enLigne, libelle: 'En ligne', note: 'vu il y a moins de 10 min' },
-            { icone: KeyRound, ton: 'attente', valeur: stats.sansPin, libelle: 'Numéros manquants', note: stats.sansPin > 0 ? 'pointage non rattaché' : 'tout est attribué' },
-            { icone: Radio, ton: 'or', valeur: stats.journal, libelle: 'Envois au journal', note: 'les 25 derniers' },
-          ].map(({ icone: Icone, ton, valeur, libelle, note }) => (
-            <div className="cp-stele" key={libelle} data-ton={ton}>
-              <span className="cp-stele-marque"><Icone size={17} aria-hidden="true" /></span>
-              <span className="cp-stele-texte">
-                <span className="cp-stele-nombre">{valeur}</span>
-                <span className="cp-stele-libelle">{libelle}</span>
-                <span className="cp-stele-note">{note}</span>
-              </span>
-            </div>
-          ))}
-        </section>
-
-        {/* ── le fuseau : la seule chose qui peut tout faire échouer ── */}
-        <p className="cp-fanion" data-etat={fuseauRenseigne ? 'ok' : 'alerte'}>
-          {fuseauRenseigne ? <CheckCircle2 size={13} aria-hidden="true" /> : <AlertTriangle size={13} aria-hidden="true" />}
-          {fuseauRenseigne ? (
-            <>
-              <strong>Fuseau horaire : {entreprise.timezone}.</strong>
-              {' '}Renseigné — sans lui, les pointages de cette entreprise seraient écartés à l’arrivée.
-            </>
-          ) : (
-            <>
-              <strong>Fuseau horaire à renseigner.</strong>
-              {' '}Sans fuseau, l’heure des pointages ne peut pas être interprétée : les envois de
-              cette entreprise sont écartés. Renseignez-le depuis la page <strong>Entreprises</strong>.
-            </>
-          )}
-        </p>
-
-        {/* ── le sommaire : trois vues, une page ── */}
-        <div className="cp-sommaire">
-          <p className="cp-sommaire-titre">Sommaire</p>
-          <div className="cp-sommaire-liste" role="tablist" aria-label="Vues de la configuration pointeuse">
-            {VUES.map(({ cle, libelle, icone: Icone }) => (
-              <button
-                key={cle}
-                type="button"
-                role="tab"
-                id={`cp-onglet-${cle}`}
-                aria-selected={vue === cle}
-                aria-controls={`cp-vue-${cle}`}
-                className="cp-onglet"
-                onClick={() => setVue(cle)}
-              >
-                <Icone size={14} aria-hidden="true" />
-                {libelle}
-                <span className="cp-onglet-nombre">
-                  {/*  Un compteur par vue, et un zéro qui veut dire quelque
-                       chose : 2 seuils réglables, 1 poste installé ou pas. */}
-                  {cle === 'pointeuses'
-                    ? stats.machines
-                    : cle === 'journal'
-                      ? stats.journal
-                      : cle === 'temps-travail'
-                        ? 2
-                        : (poste ? 1 : 0)}
-                </span>
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="cp-bouton-creux cp-onglet-action"
-            onClick={actualiser}
-            disabled={rafraichir || loading}
-          >
-            <RefreshCw size={13} aria-hidden="true" className={rafraichir || loading ? 'cp-tourne' : undefined} />
-            Actualiser
-          </button>
-        </div>
-
         {/* ═══ VUE 1 — LES POINTEUSES ═══ */}
-        {vue === 'pointeuses' && (
-          <section
+        <section
             className="cp-vue"
             id="cp-vue-pointeuses"
             role="tabpanel"
             aria-labelledby="cp-onglet-pointeuses"
           >
-            <div className="cp-folio">
-              <p className="cp-marque"><strong>En-Check</strong> · Configuration pointeuse</p>
-              <p className="cp-folio-droite">Les machines à badge</p>
+            <div className="cp-produits">
+              <article className="cp-produit">
+                <img className="cp-produit-image" src="/images/produit-borne-badge.png" alt="" />
+                <div className="cp-produit-corps">
+                  <h3 className="cp-produit-titre">Borne à badge</h3>
+                  <p className="cp-produit-texte">Les employés pointent leur arrivée et leur départ sur la borne.</p>
+                  <p className="cp-produit-chiffre">
+                    <strong>{stats.machines}</strong> enregistrée{stats.machines > 1 ? 's' : ''}
+                    {' · '}<strong>{stats.enLigne}</strong> en ligne
+                  </p>
+                </div>
+                <div className="cp-produit-gestes">
+                  <button
+                    type="button"
+                    className="cp-bouton"
+                    onClick={() => setShowBorne(true)}
+                    disabled={!selectedEntId}
+                  >
+                    Gérer les bornes
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-bouton-creux"
+                    onClick={() => setShowJournal(true)}
+                  >
+                    Journal des envois
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-bouton-creux"
+                    onClick={() => setShowSupervision(true)}
+                    disabled={!selectedEntId}
+                  >
+                    Supervision des bornes
+                  </button>
+                </div>
+              </article>
+
+              <article className="cp-produit">
+                <img className="cp-produit-image" src="/images/produit-poste-pointage.png" alt="" />
+                <div className="cp-produit-corps">
+                  <h3 className="cp-produit-titre">Poste de pointage</h3>
+                  <p className="cp-produit-texte">Une tablette à l’entrée, pour pointer sans borne.</p>
+                  <p className="cp-produit-chiffre">{poste ? 'Installé' : 'Non installé'}</p>
+                </div>
+                <button
+                  type="button"
+                  className="cp-bouton-creux"
+                  onClick={() => setShowPoste(true)}
+                >
+                  Gérer le poste
+                </button>
+              </article>
             </div>
+          </section>
 
-            <header className="cp-vue-tete">
-              <div>
-                <p className="cp-eyebrow">Les machines du réseau</p>
-                <h2 className="cp-titre-vue">Pointeuses<span>.</span></h2>
-              </div>
-              <dl className="cp-colophon">
-                <div className="cp-chiffre">
-                  <dd className="cp-chiffre-valeur">{stats.machines}</dd>
-                  <dt className="cp-chiffre-libelle">Machines</dt>
-                </div>
-                <div className="cp-chiffre" data-ton="ok">
-                  <dd className="cp-chiffre-valeur">{stats.enLigne}</dd>
-                  <dt className="cp-chiffre-libelle">En ligne</dt>
-                </div>
-                <div className="cp-chiffre" data-ton={stats.enPause > 0 ? 'attente' : undefined}>
-                  <dd className="cp-chiffre-valeur">{stats.enPause}</dd>
-                  <dt className="cp-chiffre-libelle">En pause</dt>
-                </div>
-              </dl>
-            </header>
+      </main>
 
+      {/* ── la supervision des bornes — lecture seule, dans une fenêtre ── */}
+      {showSupervision && (
+        <Fenetre
+          eyebrow="Le parc de bornes"
+          titre="Supervision"
+          labelledBy="cp-fenetre-supervision"
+          large
+          onClose={() => setShowSupervision(false)}
+        >
+          <BornesSupervision
+            enterpriseId={selectedEntId}
+            enterpriseNom={admin?.selectedEnterprise?.name || ''}
+          />
+        </Fenetre>
+      )}
+
+      {/* ── la borne : registre, supervision, gestion — dans une fenêtre ── */}
+      {showBorne && (
+        <Fenetre
+          eyebrow="Borne à badge"
+          titre="Les bornes de pointage"
+          labelledBy="cp-fenetre-borne"
+          onClose={() => setShowBorne(false)}
+        >
+          <img className="cp-fenetre-image" src="/images/produit-borne-badge.png" alt="" />
             <div className="cp-actions">
               <button
                 type="button"
@@ -1496,17 +1178,6 @@ export default function ConfigurationPointeuse() {
             )}
 
             {vuRegistre}
-
-            {/*  ═══ LES BORNES DE POINTAGE — LA SUPERVISION ═══
-                Le brief de l'app de pointage (le serveur est prêt) : une ligne
-                par tablette, son état, sa fraîcheur. Ce panneau LIT seulement ;
-                la gestion du parc reste à l'écran super-admin, sous double
-                authentification. */}
-            <BornesSupervision
-              enterpriseId={selectedEntId}
-              enterpriseNom={admin?.selectedEnterprise?.name || ''}
-            />
-
             {/*  ═══ LES BORNES DE POINTAGE — LA GESTION DU PARC ═══
                 Ce panneau vivait dans la page « Administrateurs ». Il rejoint
                 la supervision : les deux technologies de pointage — les
@@ -1525,33 +1196,17 @@ export default function ConfigurationPointeuse() {
               Une machine en pause garde sa clé : elle reprend dès sa réactivation. La supprimer détruit
               sa clé et l’oblige à être enregistrée de nouveau — les pointages déjà reçus, eux, restent.
             </p>
-          </section>
-        )}
+        </Fenetre>
+      )}
 
-        {/* ═══ VUE 2 — LE JOURNAL ═══ */}
-        {vue === 'journal' && (
-          <section
-            className="cp-vue"
-            id="cp-vue-journal"
-            role="tabpanel"
-            aria-labelledby="cp-onglet-journal"
-          >
-            <div className="cp-folio">
-              <p className="cp-marque"><strong>En-Check</strong> · Configuration pointeuse</p>
-              <p className="cp-folio-droite">Les 25 derniers envois</p>
-            </div>
-
-            <header className="cp-vue-tete">
-              <div>
-                <p className="cp-eyebrow">Ce que les machines ont déposé</p>
-                <h2 className="cp-titre-vue">Journal des envois<span>.</span></h2>
-              </div>
-              <p className="cp-tete-note">
-                <Clock size={11} aria-hidden="true" />
-                {journal.length > 0 ? `du ${dateHeure(journal[journal.length - 1].recu_le)} au ${dateHeure(journal[0].recu_le)}` : 'aucun envoi'}
-              </p>
-            </header>
-
+      {/* ── le journal des envois — dans une fenêtre ── */}
+      {showJournal && (
+        <Fenetre
+          eyebrow="Ce que les machines ont déposé"
+          titre="Journal des envois"
+          labelledBy="cp-fenetre-journal"
+          onClose={() => setShowJournal(false)}
+        >
             {vuJournal}
 
             <div className="cp-depannage">
@@ -1591,461 +1246,99 @@ export default function ConfigurationPointeuse() {
                 </ul>
               )}
             </div>
-          </section>
-        )}
+        </Fenetre>
+      )}
 
-        {/* ═══ VUE 3 — LE POSTE DE POINTAGE ═══ */}
-        {vue === 'poste' && (
-          <section
-            className="cp-vue"
-            id="cp-vue-poste"
-            role="tabpanel"
-            aria-labelledby="cp-onglet-poste"
-          >
-            <div className="cp-folio">
-              <p className="cp-marque"><strong>En-Check</strong> · Configuration pointeuse</p>
-              <p className="cp-folio-droite">La borne de l’entrée</p>
-            </div>
+      {/* ── le poste de pointage : code, installation — dans une fenêtre ── */}
+      {showPoste && (
+        <Fenetre
+          eyebrow="Poste de pointage"
+          titre="La tablette de l’entrée"
+          labelledBy="cp-fenetre-poste"
+          onClose={() => setShowPoste(false)}
+        >
+          <img className="cp-fenetre-image" src="/images/produit-poste-pointage.png" alt="" />
 
-            <header className="cp-vue-tete">
-              <div>
-                <p className="cp-eyebrow">Pas de pointeuse, pas d’installation</p>
-                <h2 className="cp-titre-vue">Poste de pointage<span>.</span></h2>
-              </div>
-              <p className="cp-tete-note">
-                <Tablet size={11} aria-hidden="true" />
-                une borne par entrée
-              </p>
-            </header>
-
-            <div className="cp-poste">
-              <div className="cp-cartouche">
-                <p className="cp-cartouche-titre">Le code à saisir sur la borne</p>
-                <div className="cp-code">
-                  {codeEntreprise ? (
-                    <>
-                      <code>{codeEntreprise}</code>
-                      <button
-                        type="button"
-                        className="cp-bouton-creux"
-                        onClick={() => copier(codeEntreprise, 'code')}
-                      >
-                        {copie === 'code' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-                        {copie === 'code' ? 'Copié' : 'Copier'}
-                      </button>
-                    </>
-                  ) : (
-                    <p className="cp-code-vide">
-                      Aucun code d’entreprise n’est renseigné. Il se définit sur la fiche de
-                      l’entreprise, et sert à installer un poste.
-                    </p>
-                  )}
+          {poste ? (
+            <div className="cp-poste-fenetre">
+              <p className="cp-sceau" data-ton="ok">Installé ici</p>
+              <dl className="cp-poste-fiche">
+                <div>
+                  <dt>Entreprise</dt>
+                  <dd>{poste.nom || 'Entreprise non nommée'}</dd>
                 </div>
-                <p className="cp-aide">
-                  Ce code ne se saisit qu’une fois par borne. Il se lit aussi sur la fiche de
-                  l’entreprise.
-                </p>
-
-                <ol className="cp-etapes">
-                  <li>Ouvrez <strong>/poste</strong> sur la borne de l’entrée.</li>
-                  <li>Saisissez le code de l’entreprise : la borne s’installe et retient son identifiant.</li>
-                  <li>Autorisez la caméra, puis laissez l’écran allumé. Le poste travaille seul.</li>
-                </ol>
-
-                <button
-                  type="button"
-                  className="cp-bouton"
-                  onClick={() => navigate('/poste')}
-                >
+                <div>
+                  <dt>Installé le</dt>
+                  <dd>{poste.installe_le ? dateCourte(poste.installe_le) : '—'}</dd>
+                </div>
+              </dl>
+              <div className="cp-poste-gestes">
+                <button type="button" className="cp-bouton" onClick={() => navigate('/poste')}>
                   <MonitorSmartphone size={14} aria-hidden="true" />
                   Ouvrir le poste
                 </button>
+                <button type="button" className="cp-bouton-creux" onClick={detacherAppareil}>
+                  Détacher
+                </button>
               </div>
+            </div>
+          ) : (
+            <div className="cp-poste-fenetre">
+              <p className="cp-aide">Cet appareil n’est pas encore installé.</p>
 
-              <div className="cp-cartouche">
-                <p className="cp-cartouche-titre">Cet appareil est-il déjà une borne ?</p>
-
-                {poste ? (
+              <div className="cp-code">
+                <span className="cp-etiquette">Code de l’entreprise</span>
+                {codeEntreprise ? (
                   <>
-                    <p className="cp-sceau" data-ton="ok">Poste installé ici</p>
-                    <dl className="cp-poste-fiche">
-                      <div>
-                        <dt>Entreprise</dt>
-                        <dd>{poste.nom || 'Entreprise non nommée'}</dd>
-                      </div>
-                      <div>
-                        <dt>Identifiant du poste</dt>
-                        <dd><code>{poste.device_id}</code></dd>
-                      </div>
-                      <div>
-                        <dt>Installé le</dt>
-                        <dd>{poste.installe_le ? dateCourte(poste.installe_le) : '—'}</dd>
-                      </div>
-                      <div>
-                        <dt>Écart d’horloge</dt>
-                        <dd>
-                          {Number(poste.ecart_horloge) > 0
-                            ? `${Math.round(Number(poste.ecart_horloge) / 60)} min à corriger`
-                            : 'aucun'}
-                        </dd>
-                      </div>
-                    </dl>
-                    <div className="cp-poste-gestes">
-                      <button type="button" className="cp-bouton" onClick={() => navigate('/poste')}>
-                        <MonitorSmartphone size={14} aria-hidden="true" />
-                        Ouvrir le poste
-                      </button>
-                      <button type="button" className="cp-bouton-creux" onClick={detacherAppareil}>
-                        Détacher cet appareil
-                      </button>
-                    </div>
+                    <code>{codeEntreprise}</code>
+                    <button type="button" className="cp-bouton-creux" onClick={() => copier(codeEntreprise, 'code')}>
+                      {copie === 'code' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                      {copie === 'code' ? 'Copié' : 'Copier'}
+                    </button>
                   </>
                 ) : (
-                  <>
-                    <p className="cp-aide">
-                      Cet appareil n’est pas encore une borne. Installez-le ici si c’est la borne
-                      de l’entrée ; sinon, donnez le code ci-contre à l’appareil qui le sera.
-                    </p>
-                    <label className="cp-champ cp-champ-large">
-                      <span className="cp-etiquette">Code de l’entreprise</span>
-                      <input
-                        type="text"
-                        value={codePoste}
-                        onChange={(evenement) => {
-                          setCodePoste(evenement.target.value)
-                          if (erreurPoste) setErreurPoste('')
-                        }}
-                        onKeyDown={(evenement) => {
-                          if (evenement.key === 'Enter' && !installationPoste) installerCetAppareil()
-                        }}
-                        placeholder="ex. ENC-229"
-                        autoCapitalize="characters"
-                        autoComplete="off"
-                        spellCheck={false}
-                      />
-                    </label>
-                    {erreurPoste && <p className="cp-erreur" role="alert">{erreurPoste}</p>}
-                    <div className="cp-poste-gestes">
-                      <button
-                        type="button"
-                        className="cp-bouton"
-                        onClick={installerCetAppareil}
-                        disabled={installationPoste || !codePoste.trim()}
-                      >
-                        <Tablet size={14} aria-hidden="true" />
-                        {installationPoste ? 'Installation…' : 'Installer cet appareil'}
-                      </button>
-                      <button type="button" className="cp-bouton-creux" onClick={() => navigate('/poste')}>
-                        Ouvrir le poste
-                      </button>
-                    </div>
-                  </>
+                  <p className="cp-code-vide">Aucun code défini sur la fiche de l’entreprise.</p>
                 )}
               </div>
-            </div>
 
-            <p className="cp-note">
-              Le poste ne demande ni photo ni empreinte : c’est un poste de bonne foi. Le geste double,
-              le pointage hors zone et la sortie manquante remontent dans la cloche, comme pour les
-              autres collecteurs. Son identifiant d’appareil vit dans la mémoire de la borne et ne
-              change pas tant qu’on ne la réinstalle pas.
-            </p>
-          </section>
-        )}
+              <label className="cp-champ cp-champ-large">
+                <span className="cp-etiquette">Saisir le code ici pour installer</span>
+                <input
+                  type="text"
+                  value={codePoste}
+                  onChange={(evenement) => {
+                    setCodePoste(evenement.target.value)
+                    if (erreurPoste) setErreurPoste('')
+                  }}
+                  onKeyDown={(evenement) => {
+                    if (evenement.key === 'Enter' && !installationPoste) installerCetAppareil()
+                  }}
+                  placeholder="ex. ENC-229"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+              {erreurPoste && <p className="cp-erreur" role="alert">{erreurPoste}</p>}
 
-        {/* ═══ VUE 4 — TEMPS DE TRAVAIL ═══
-            Les deux seuils de pause, réglés par l'entreprise. Le motif est
-            réservé au cartouche de la page et au bandeau de pied.  */}
-        {vue === 'temps-travail' && (
-          <section
-            className="cp-vue"
-            id="cp-vue-temps-travail"
-            role="tabpanel"
-            aria-labelledby="cp-onglet-temps-travail"
-          >
-            <div className="cp-folio">
-              <p className="cp-marque"><strong>En-Check</strong> · Configuration pointeuse</p>
-              <p className="cp-folio-droite">Deux seuils</p>
-            </div>
-
-            <header className="cp-vue-tete">
-              <div>
-                <p className="cp-eyebrow">Ce que le moteur applique</p>
-                <h2 className="cp-titre-vue">Temps de travail<span>.</span></h2>
-              </div>
-              <p className="cp-tete-note">
-                <Clock size={11} aria-hidden="true" />
-                {nomAffiche}
-              </p>
-            </header>
-
-            {seuilsErreur && (
-              <p className="cp-erreur" role="alert">{seuilsErreur}</p>
-            )}
-
-            {seuils && (
-              <>
-                <div className="cp-grille-seuils">
-                  <div className="cp-ligne-seuil">
-                    <div className="cp-seuil-libelle">
-                      <b id="cp-seuil-tol-titre">Tolérance de dépassement</b>
-                      <small id="cp-seuil-tol-aide">
-                        Une pause peut dépasser son créneau de ce nombre de minutes avant
-                        d’être signalée. Ce n’est pas la pause prévue : elle vient de la
-                        grille horaire de chaque employé. Sans grille, cette règle ne
-                        s’applique pas — il n’y a rien à comparer.
-                      </small>
-                    </div>
-                    <div className="cp-seuil-saisie">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={BORNES_SEUILS_PAUSE.pauseToleranceMinutes.min}
-                        max={BORNES_SEUILS_PAUSE.pauseToleranceMinutes.max}
-                        step="1"
-                        value={saisieSeuils.tolerance}
-                        onChange={(e) => {
-                          setSaisieSeuils((s) => ({ ...s, tolerance: e.target.value }))
-                          setErreurSaisie(null)
-                          setAvisSeuils(null)
-                        }}
-                        aria-labelledby="cp-seuil-tol-titre"
-                        aria-describedby="cp-seuil-tol-aide cp-seuil-erreur"
-                      />
-                      <span>min</span>
-                    </div>
-                  </div>
-
-                  <div className="cp-ligne-seuil">
-                    <div className="cp-seuil-libelle">
-                      <b id="cp-seuil-max-titre">Plafond d’une pause</b>
-                      <small id="cp-seuil-max-aide">
-                        Au-delà, la pause est marquée « très longue » et le manager est
-                        prévenu — <b>même sans grille horaire</b>, puisque c’est une durée
-                        absolue et non un écart. Une sortie en pleine pause au-delà de ce
-                        plafond demande une vérification.
-                      </small>
-                    </div>
-                    <div className="cp-seuil-saisie">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={BORNES_SEUILS_PAUSE.pauseDureeMaxMinutes.min}
-                        max={BORNES_SEUILS_PAUSE.pauseDureeMaxMinutes.max}
-                        step="1"
-                        value={saisieSeuils.max}
-                        onChange={(e) => {
-                          setSaisieSeuils((s) => ({ ...s, max: e.target.value }))
-                          setErreurSaisie(null)
-                          setAvisSeuils(null)
-                        }}
-                        aria-labelledby="cp-seuil-max-titre"
-                        aria-describedby="cp-seuil-max-aide cp-seuil-erreur"
-                      />
-                      <span>min</span>
-                    </div>
-                  </div>
-
-                  {/* L'aperçu : ce que ces deux valeurs font à une journée réelle.
-                      Les durées sont calculées, pas écrites — changer un champ
-                      change la démonstration, et c'est tout l'intérêt. La pause
-                      prévue de 90 min est l'exemple, pas une règle. */}
-                  <div className="cp-seuil-apercu">
-                    <h3>Avec ces deux valeurs, sur une pause prévue de 90 min</h3>
-                    <ul>
-                      {apercuSeuils(saisieSeuils).map(({ duree, badge, ton }) => (
-                        <li key={duree}>
-                          <span className="cp-seuil-duree">{duree}</span>
-                          <span className={`cp-seuil-pastille`} data-ton={ton}>{badge}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    {/*  La deuxième règle, dite à part : elle ne dépend pas de la
-                        grille. Le confondre avec la tolérance ferait croire à un
-                        administrateur que son plafond ne sert à rien sans grille.
-                        (Vérifié en base le 22/11/2026 : un employé sans aucune
-                        grille, pause de 150 min → marquée « très longue ».) */}
-                    <p className="cp-seuil-note-grille">
-                      Sans grille horaire, seule la deuxième règle s’applique : une pause
-                      de plus de {saisieSeuils.max || '…'} min reste « très longue ». Le
-                      dépassement, lui, n’a pas de créneau à quoi se comparer.
-                    </p>
-                  </div>
-                </div>
-
-                {erreurSaisie && (
-                  <p className="cp-erreur" role="alert" id="cp-seuil-erreur">{erreurSaisie}</p>
-                )}
-
-                {avisSeuils && (
-                  <p className="cp-sceau" data-ton="ok" role="status">
-                    Enregistré. Tolérance {avisSeuils.tolerance} min · plafond {avisSeuils.max} min
-                    {avisSeuils.auteur ? ` — par ${avisSeuils.auteur}` : ''}
-                    {avisSeuils.majLe ? `, le ${dateHeure(avisSeuils.majLe)}` : ''}.
-                  </p>
-                )}
-
-                <div className="cp-seuil-pied">
-                  <button
-                    type="button"
-                    className="cp-bouton"
-                    onClick={enregistrerSeuils}
-                    disabled={enregistrementSeuils}
-                  >
-                    <Check size={14} aria-hidden="true" />
-                    {enregistrementSeuils ? 'Enregistrement…' : 'Enregistrer'}
-                  </button>
-                  <button
-                    type="button"
-                    className="cp-bouton-creux"
-                    onClick={revenirAuxValeursDusage}
-                    disabled={enregistrementSeuils}
-                  >
-                    Valeurs d’usage
-                  </button>
-                  {seuils.maj_le && (
-                    <p className="cp-seuil-trace">
-                      Dernière modification : <strong>{dateHeure(seuils.maj_le)}</strong>
-                      {seuils.maj_par ? <> · par <strong>{seuils.maj_par}</strong></> : null}
-                    </p>
-                  )}
-                </div>
-
-                <p className="cp-note">
-                  La pause <em>prévue</em> n’est pas réglée ici : elle vient de la grille
-                  horaire de chaque employé. Ce seuil-ci dit seulement quand un
-                  dépassement devient anormal. Chaque enregistrement est tracé au nom de
-                  son auteur, avec l’ancienne et la nouvelle valeur, dans le journal
-                  d’audit.
-                </p>
-              </>
-            )}
-
-            {!seuils && !seuilsErreur && (
-              <Chargement texte="Lecture des seuils…" note="La valeur appliquée arrive du serveur." />
-            )}
-
-            {/* ── LES BORNES DU TAUX DE CHARGE (faille n°5) ──────────────────
-                Réglables en base depuis F4, sans écran jusqu'ici. Elles ne
-                décident PAS d'un montant : seulement si un message apparaît
-                dans le bandeau d'alertes. */}
-            <section className="cp-seuils-charge" aria-labelledby="cp-charge-titre">
-              <header className="cp-seuils-charge-tete">
-                <div>
-                  <p className="cp-eyebrow">Ce que le bandeau signale</p>
-                  <h3 className="cp-seuils-charge-titre" id="cp-charge-titre">
-                    Taux de charge<span>.</span>
-                  </h3>
-                </div>
-                <p className="cp-seuils-charge-note">
-                  Bornes de LECTURE, pas de paie : aucun montant n’en dépend. Une entreprise
-                  qui travaille structurellement au-delà de son seuil reçoit un message ;
-                  c’est ici qu’on décide lequel.
-                </p>
-              </header>
-
-              {charge && (
-                <div className="cp-grille-seuils">
-                  <div className="cp-ligne-seuil">
-                    <div className="cp-seuil-libelle">
-                      <b id="cp-charge-sur-titre">Surcharge détectée au-delà de</b>
-                      <small id="cp-charge-sur-aide">
-                        Valeur d’usage : {SEUILS_CHARGE_USAGE.surcharge} %. Doit rester
-                        <strong> au-dessus </strong> du seuil de sous-utilisation.
-                      </small>
-                    </div>
-                    <div className="cp-seuil-saisie">
-                      <input
-                        type="number"
-                        min="1"
-                        max="1000"
-                        step="1"
-                        inputMode="numeric"
-                        aria-labelledby="cp-charge-sur-titre"
-                        aria-describedby="cp-charge-sur-aide"
-                        value={saisieCharge.surcharge}
-                        onChange={(e) => {
-                          setSaisieCharge((v) => ({ ...v, surcharge: e.target.value }))
-                          setErreurCharge(null)
-                        }}
-                        disabled={enregistrementCharge}
-                      />
-                      <span className="cp-seuil-unite">%</span>
-                    </div>
-                  </div>
-
-                  <div className="cp-ligne-seuil">
-                    <div className="cp-seuil-libelle">
-                      <b id="cp-charge-sous-titre">Sous-utilisation en dessous de</b>
-                      <small id="cp-charge-sous-aide">
-                        Valeur d’usage : {SEUILS_CHARGE_USAGE.sousUtilisation} %. Doit rester
-                        strictement sous le seuil de surcharge.
-                      </small>
-                    </div>
-                    <div className="cp-seuil-saisie">
-                      <input
-                        type="number"
-                        min="1"
-                        max="1000"
-                        step="1"
-                        inputMode="numeric"
-                        aria-labelledby="cp-charge-sous-titre"
-                        aria-describedby="cp-charge-sous-aide"
-                        value={saisieCharge.sousUtilisation}
-                        onChange={(e) => {
-                          setSaisieCharge((v) => ({ ...v, sousUtilisation: e.target.value }))
-                          setErreurCharge(null)
-                        }}
-                        disabled={enregistrementCharge}
-                      />
-                      <span className="cp-seuil-unite">%</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {erreurCharge && (
-                <p className="cp-erreur" role="alert" id="cp-charge-erreur">{erreurCharge}</p>
-              )}
-
-              {avisCharge && (
-                <p className="cp-sceau" data-ton="ok" role="status">
-                  Enregistré. Surcharge {avisCharge.surcharge} % · sous-utilisation{' '}
-                  {avisCharge.sousUtilisation} %
-                  {avisCharge.auteur ? ` — par ${avisCharge.auteur}` : ''}
-                  {avisCharge.majLe ? `, le ${dateHeure(avisCharge.majLe)}` : ''}.
-                </p>
-              )}
-
-              <div className="cp-seuil-pied">
+              <div className="cp-poste-gestes">
                 <button
                   type="button"
                   className="cp-bouton"
-                  onClick={enregistrerCharge}
-                  disabled={enregistrementCharge || !charge}
+                  onClick={installerCetAppareil}
+                  disabled={installationPoste || !codePoste.trim()}
                 >
-                  <Check size={14} aria-hidden="true" />
-                  {enregistrementCharge ? 'Enregistrement…' : 'Enregistrer'}
+                  <Tablet size={14} aria-hidden="true" />
+                  {installationPoste ? 'Installation…' : 'Installer cet appareil'}
                 </button>
-                <button
-                  type="button"
-                  className="cp-bouton-creux"
-                  onClick={revenirAuxValeursDusageCharge}
-                  disabled={enregistrementCharge}
-                >
-                  Valeurs d’usage
+                <button type="button" className="cp-bouton-creux" onClick={() => navigate('/poste')}>
+                  Ouvrir le poste
                 </button>
               </div>
-
-              <p className="cp-note">
-                110 % et 70 % sont des choix de lecture du produit, pas une norme. Chaque
-                enregistrement est tracé au nom de son auteur, avec l’ancienne et la nouvelle
-                valeur, dans le journal d’audit.
-              </p>
-            </section>
-          </section>
-        )}
-      </main>
+            </div>
+          )}
+        </Fenetre>
+      )}
 
       {/* ── enregistrer une pointeuse ── */}
       {showAjout && (

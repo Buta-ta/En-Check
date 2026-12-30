@@ -141,6 +141,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
         const autorisees = new Set([admin.enterprise_id, ...(admin.entreprises || []).map(e => e.id)])
         const liste = admin.role === 'super_admin' ? data : data.filter(e => autorisees.has(e.id))
         if (!liste.length) throw new Error('Aucune entreprise accessible.')
+        if (enModale && entrepriseInitiale && !liste.some(e => e.id === entrepriseInitiale)) throw new Error('Cette entreprise n’est pas accessible pour le registre des accidents.')
         if (annule) return
 
         setContext({ admin, enterprises: liste })
@@ -154,7 +155,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
       }
     })()
     return () => { annule = true }
-  }, [navigate, entrepriseInitiale])
+  }, [navigate, entrepriseInitiale, enModale])
 
   // ── 2. Les données de l'entreprise ──
   const charger = useCallback(async () => {

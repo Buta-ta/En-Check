@@ -1580,10 +1580,90 @@ button.abs-planche-corps:focus-visible {
 }
 .abs-outils-compte-total { color: var(--abs-text-faint); font-weight: 500 }
 
-/* L'alerte de conflit n'est plus un bandeau plein : une couture. Un filet
-   oblique en haut, un filet oblique en bas, le mot entre les deux. */
-.abs-couture-alerte { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px dashed var(--abs-border-strong); border-bottom: 1px dashed var(--abs-border-strong); background: color-mix(in srgb, var(--abs-orange) 7%, transparent); margin-bottom: 18px; }
-.abs-couture-alerte .abs-btn { margin-left: auto; }
+/* Le bandeau d'arbitrage reprend la direction « double feutres » : angles francs,
+   encre épaisse, seconde ligne intérieure et ombre nette. */
+.abs-conflit-banniere {
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 20px;
+  padding: 18px 20px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: color-mix(in srgb, var(--charte-aplat) 9%, var(--charte-surface));
+  color: var(--charte-encre);
+  box-shadow: 5px 5px 0 var(--charte-encre);
+}
+.abs-conflit-banniere::before {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid color-mix(in srgb, var(--charte-encre) 48%, transparent);
+  content: '';
+  pointer-events: none;
+}
+.abs-conflit-banniere-sceau,
+.abs-conflit-banniere-copy,
+.abs-conflit-banniere-compteur,
+.abs-conflit-banniere-action { position: relative; z-index: 1; }
+.abs-conflit-banniere-sceau {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 2px solid var(--charte-encre);
+  color: var(--charte-aplat);
+  background: var(--charte-surface);
+  box-shadow: 3px 3px 0 var(--charte-encre);
+}
+.abs-conflit-banniere-titre { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; }
+.abs-conflit-banniere-texte { margin: 5px 0 0; color: var(--charte-douce); font-size: 13px; line-height: 1.45; }
+.abs-conflit-banniere-compteur {
+  white-space: nowrap;
+  padding: 8px 12px;
+  border: 2px solid var(--charte-encre);
+  background: var(--charte-surface);
+  box-shadow: 2px 2px 0 var(--charte-encre);
+  font-size: 13px;
+  font-weight: 700;
+}
+.abs-conflit-banniere-action {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 18px;
+  border: 2px solid var(--charte-encre);
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+  box-shadow: 3px 3px 0 var(--charte-encre);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, filter 120ms ease-out;
+}
+.abs-conflit-banniere-action:hover { filter: brightness(1.06); transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--charte-encre); }
+.abs-conflit-banniere-action:active { transform: translate(3px, 3px); box-shadow: none; }
+.abs-conflit-banniere-action:focus-visible { outline: 3px solid var(--charte-encre); outline-offset: 4px; }
+
+@media (max-width: 760px) {
+  .abs-conflit-banniere { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 12px; padding: 14px; }
+  .abs-conflit-banniere-sceau { width: 40px; height: 40px; }
+  .abs-conflit-banniere-titre { font-size: 17px; }
+  .abs-conflit-banniere-compteur { justify-self: end; }
+  .abs-conflit-banniere-action { grid-column: 2 / -1; justify-self: stretch; }
+}
+@media (max-width: 560px) {
+  .abs-conflit-banniere { grid-template-columns: 40px minmax(0, 1fr); }
+  .abs-conflit-banniere-compteur { grid-column: 2; justify-self: start; }
+  .abs-conflit-banniere-action { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abs-conflit-banniere-action { transition: none; }
+}
+
 .abs-page { display: flex; flex-direction: column; }
 .abs-page > main { flex: 1; width: 100%; box-sizing: border-box; min-width: 0; }
 .abs-drawer-theme { min-height: 0; box-sizing: border-box; }

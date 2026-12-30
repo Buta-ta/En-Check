@@ -1,0 +1,10 @@
+# Extension progressive : piste documentaire Togo
+
+**Recherche préparatoire, sans intégration au catalogue ni effet sur la paie.** Ce document ne certifie pas la version actuelle, l'applicabilité à une entreprise ou l'état des annexes.
+
+- La [notice NATLEX 94353](https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=94353) identifie la Convention collective interprofessionnelle du Togo du 20 décembre 2011 comme convention de portée nationale et mentionne une entrée en vigueur en janvier 2013. Elle indique qu'elle remplace la [convention de 1978](https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=85176). Une notice bibliographique n'établit pas à elle seule l'état actuel du droit.
+- Dans le [PDF lié à la notice](https://natlex.ilo.org/dyn/natlex2/natlex2/files/download/94353/TGO-94353.pdf), le début du texte transcrit présente à l'article 1 un champ national, à l'article 3 une application à partir du jour suivant le dépôt au greffe, et au sommaire des articles 32 et 40 consacrés notamment aux heures supplémentaires. La consultation a porté sur le début du PDF : aucune vérification des taux, des signatures, des annexes ni de la date effective du dépôt n'est revendiquée.
+- La notice et la copie transcrite ont des rôles différents : la date de janvier 2013 indiquée par la notice ne démontre pas, à elle seule, la date exacte de dépôt ou d'applicabilité à un cas individuel. Vérifier copie signée, dépôt, extension éventuelle, révisions, actualité, branche et champ avant toute suggestion opérationnelle.
+- Une [copie de la convention de la zone franche](https://natlex.ilo.org/dyn/natlex2/natlex2/files/download/94808/TGO-94808.pdf) apparaît séparément dans NATLEX. Elle constitue une piste distincte, non une preuve d'application de la convention interprofessionnelle à toute entreprise de zone franche ; texte, statut et articulation doivent être examinés.
+
+**Prochaines étapes :** vérifier les textes et leurs évolutions par sources fiables ; déterminer avec le chantier pays les frontières des données ; n'introduire aucun taux ou recommandation automatique à partir de cette note.

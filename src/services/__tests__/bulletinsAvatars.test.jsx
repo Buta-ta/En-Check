@@ -90,10 +90,13 @@ it('7. la photo est chargée avec le reste de la fiche salarié', () => {
   )
 })
 
-it('8. les quatre endroits où l’on parle d’un salarié portent son visage', () => {
+it('8. la fiche salarié ouverte depuis la paie conserve la photo du salarié choisi', () => {
   const page = lire('src/pages/FichesPaie.jsx')
-  // liste des profils, liste des salariés, en-tête du salarié choisi
-  expect((page.match(/<AvatarSalarie/g) || []).length).toBeGreaterThanOrEqual(3)
+  const fiche = lire('src/components/FicheEmployeModal.jsx')
+  // Les anciennes listes de profils ont été retirées au profit de la fiche.
+  expect(page).toMatch(/<FicheEmployeModal[\s\S]*?employee=\{employees\.find\(e => e\.id === selectedEmployeeId\)\}/)
+  expect(fiche).toContain('employee?.photo_url')
+  expect(fiche).toMatch(/<img src=\{photoPreview\}/)
 })
 
 it('9. l’avatar suit le thème au lieu d’être peint en dur', () => {
@@ -118,7 +121,7 @@ it('10. les briques du bulletin ont quitté la page', () => {
   expect(page).not.toContain('function AllowanceModal(')
   expect(page).toContain("from '../components/BulletinChamps'")
   expect(page).toContain("from '../components/BulletinSignatures'")
-  expect(page).toContain("from '../components/BulletinModales'")
+  expect(lire('src/components/ModalePrimesRetenues.jsx')).toContain("from './BulletinModales'")
 
   // et ils sont bien exportés là où ils habitent
   expect(champs).toContain('export function AvatarSalarie(')

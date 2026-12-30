@@ -13,7 +13,7 @@ const CODES_PREFERENCES = new Set([
 function lienReglage(item) {
   if (!item.configuration_route) return null
   if (item.signal_code === 'echeance_retraite') return `${item.configuration_route}?ouvrir=reglage-retraite`
-  if (item.signal_code === 'retard') return `${item.configuration_route}?vue=temps-travail#cp-vue-temps-travail`
+  if (item.signal_code === 'retard') return '/mon-entreprise?ouvrir=temps-travail'
   if (item.configuration_route === '/mon-entreprise') return `${item.configuration_route}#regles-temps-travail`
   return item.configuration_route
 }

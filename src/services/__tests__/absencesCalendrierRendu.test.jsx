@@ -40,9 +40,7 @@ const grille = renderToStaticMarkup(
     mois={3}
     mode="mois"
     darkMode
-    joursPrisParEmploye={{ e1: 4 }}
-    soldesParEmploye={{ e1: 24, e2: 24, e3: 24 }}
-    plafondConges={30}
+    soldesConges={{ e1: { balance: 24, total_acquired: 24, total_taken: 0 }, e2: { balance: 0, total_acquired: 24, total_taken: 24 } }}
   />
 )
 
@@ -82,9 +80,11 @@ it('5. une absence à cheval sur le mois précédent est signalée', () => {
   expect(grille).toContain('‹')
 })
 
-it('6. le calendrier affiche le solde calculé, pas le plafond moins les absences', () => {
-  expect(grille).toContain('24/30')
-  expect(grille).not.toContain('26/30')
+it('6. le solde de congés est affiché par employé', () => {
+  expect(grille).toContain('24 j')
+  expect(grille).toContain('0 j')
+  expect(grille).toContain('Solde de congés non disponible')
+  expect(grille).not.toContain('30/30')
 })
 
 it('7. la légende explique chaque façon de dessiner une barre', () => {
@@ -103,28 +103,26 @@ it('8. le tiroir affiche une absence en attente avec les deux décisions', () =>
   expect(html).toContain('data-testid="tiroir-approuver"')
   expect(html).toContain('data-testid="tiroir-refuser"')
   expect(html).toContain('4 jours')
-  expect(html).toContain('Non applicable : cette absence n’est pas de type « Congé payé ».')
-  expect(html).not.toContain('26 j restants')
+  expect(html).not.toContain('Solde de congés')
   // la doctrine a changé : supprimer est possible, et confirmé en deux temps
   expect(html).toContain('La suppression l’efface partout, planning compris')
 })
 
-it('9. le tiroir affiche le solde calculé uniquement pour un congé payé', () => {
-  const html = renderToStaticMarkup(
-    <AbsenceTiroir absence={absences[0]} darkMode joursOuvres={5} solde={{ pris: 0, plafond: 30, restant: 24 }} />
-  )
-  expect(html).toContain('24 j restants sur 30 j')
-  expect(html).not.toContain('Non applicable')
-})
-
-it('10. le tiroir d’une absence déjà approuvée ne propose pas de l’approuver deux fois', () => {
+it('9. le tiroir d’une absence déjà approuvée ne propose pas de l’approuver deux fois', () => {
   const html = renderToStaticMarkup(<AbsenceTiroir absence={absences[0]} darkMode joursOuvres={5} />)
   expect(html).not.toContain('data-testid="tiroir-approuver"')
   expect(html).toContain('data-testid="tiroir-refuser"')
 })
 
-it('11. le tiroir d’une absence refusée peut être réapprouvée', () => {
+it('10. le tiroir d’une absence refusée peut être réapprouvée', () => {
   const html = renderToStaticMarkup(<AbsenceTiroir absence={absences[2]} darkMode joursOuvres={2} />)
   expect(html).toContain('data-testid="tiroir-approuver"')
   expect(html).not.toContain('data-testid="tiroir-refuser"')
+})
+
+it('le tiroir d’un congé affiche le solde calculé sans le confondre avec un plafond', () => {
+  const html = renderToStaticMarkup(<AbsenceTiroir absence={absences[0]} solde={{ restant: 24 }} />)
+  expect(html).toContain('24 j restants')
+  expect(html).not.toContain('sur 30')
+  expect(renderToStaticMarkup(<AbsenceTiroir absence={absences[0]} />)).toContain('Solde non renseigné')
 })
