@@ -967,6 +967,110 @@
 .dashboard-alert-banner-copy strong { display: block; font-size: 10px; }
 .dashboard-alert-banner-copy span { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; }
 .dashboard-alert-banner button { padding: 7px 10px; color: inherit; font-size: 9px; font-weight: 720; border: 1px solid currentColor; border-radius: 9px; background: transparent; cursor: pointer; }
+
+/* Le bandeau dashboard des conflits reprend la double ligne au feutre et
+   l'aplat argile du bandeau Absences. Il ouvre l'arbitrage, pas le journal. */
+.dashboard-alert-banner.is-conflict {
+  position: relative;
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 17px 19px;
+  color: var(--charte-encre);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--charte-aplat) 9%, var(--charte-surface));
+  box-shadow: 5px 5px 0 var(--charte-encre);
+}
+.dashboard-alert-banner.is-conflict::before {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid color-mix(in srgb, var(--charte-encre) 48%, transparent);
+  content: '';
+  pointer-events: none;
+}
+.dashboard-alert-banner.is-conflict > * { position: relative; z-index: 1; }
+.dashboard-conflict-banner-seal {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  color: var(--charte-aplat);
+  border: 2px solid var(--charte-encre);
+  background: var(--charte-surface);
+  box-shadow: 3px 3px 0 var(--charte-encre);
+}
+.dashboard-alert-banner.is-conflict .dashboard-alert-banner-copy { flex: initial; }
+.dashboard-alert-banner.is-conflict .dashboard-alert-banner-copy strong {
+  color: var(--charte-encre);
+  font-size: clamp(15px, 1.4vw, 19px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+.dashboard-alert-banner.is-conflict .dashboard-alert-banner-copy span {
+  max-width: 660px;
+  margin-top: 5px;
+  color: var(--charte-douce);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.dashboard-conflict-banner-count {
+  white-space: nowrap;
+  padding: 8px 11px;
+  color: var(--charte-encre);
+  border: 2px solid var(--charte-encre);
+  background: var(--charte-surface);
+  box-shadow: 2px 2px 0 var(--charte-encre);
+  font-size: 12px;
+  font-weight: 750;
+}
+.dashboard-alert-banner.is-conflict .dashboard-conflict-banner-action {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  color: var(--charte-blanc);
+  border: 2px solid var(--charte-encre);
+  border-radius: 0;
+  background: var(--charte-aplat);
+  box-shadow: 3px 3px 0 var(--charte-encre);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, filter 120ms ease-out;
+}
+.dashboard-alert-banner.is-conflict .dashboard-conflict-banner-action:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--charte-encre);
+}
+.dashboard-alert-banner.is-conflict .dashboard-conflict-banner-action:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.dashboard-alert-banner.is-conflict .dashboard-conflict-banner-action:disabled { cursor: not-allowed; opacity: .58; }
+.dashboard-alert-banner.is-conflict .dashboard-conflict-banner-action:focus-visible { outline: 3px solid var(--charte-encre); outline-offset: 4px; }
+
+@media (max-width: 760px) {
+  .dashboard-alert-banner.is-conflict { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 12px; padding: 14px; }
+  .dashboard-conflict-banner-seal { width: 40px; height: 40px; }
+  .dashboard-alert-banner.is-conflict .dashboard-alert-banner-copy strong { font-size: 16px; }
+  .dashboard-alert-banner.is-conflict .dashboard-conflict-banner-action { grid-column: 2 / -1; justify-self: stretch; }
+}
+@media (max-width: 480px) {
+  .dashboard-alert-banner.is-conflict { grid-template-columns: 40px minmax(0, 1fr); }
+  .dashboard-conflict-banner-count { grid-column: 2; justify-self: start; }
+  .dashboard-alert-banner.is-conflict .dashboard-conflict-banner-action { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-alert-banner.is-conflict .dashboard-conflict-banner-action { transition: none; }
+}
+
 .dashboard-error-banner { display: flex; align-items: center; gap: 12px; margin-bottom: 15px; padding: 12px 14px; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--line)); border-radius: 14px; background: var(--danger-soft); }
 .dashboard-error-banner-copy { min-width: 0; flex: 1; }
 .dashboard-error-banner-copy strong { display: block; font-size: 11px; }
@@ -1267,10 +1371,13 @@
 .dashboard-conflict-heading-copy p { overflow: hidden; margin: 3px 0 0; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-conflict-close { display: grid; width: 33px; height: 33px; flex: 0 0 33px; place-items: center; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); cursor: pointer; }
 .dashboard-conflict-body { display: grid; gap: 13px; padding: 18px 20px 20px; }
+.dashboard-conflict-context { margin: 0; padding: 10px 12px; color: var(--ink-soft); border-left: 3px solid var(--accent); border-radius: 0 var(--charte-rayon-champ) var(--charte-rayon-champ) 0; background: var(--accent-soft); font-size: 10px; line-height: 1.5; }
 .dashboard-conflict-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .dashboard-conflict-facts div { min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
 .dashboard-conflict-facts span { display: block; color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: 0.07em; }
 .dashboard-conflict-facts strong { display: block; overflow: hidden; margin-top: 5px; color: var(--ink); font-size: 10px; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-conflict-fact-pointage { grid-column: 1 / -1; }
+.dashboard-conflict-facts .dashboard-conflict-fact-pointage strong { overflow: visible; text-overflow: clip; white-space: normal; }
 .dashboard-conflict-label { color: var(--ink-soft); font-size: 10px; font-weight: 680; }
 .dashboard-conflict-label span { color: var(--muted); font-weight: 450; }
 .dashboard-conflict-note { width: 100%; resize: vertical; padding: 10px 12px; color: var(--ink); font: inherit; font-size: 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-soft); outline: none; }
