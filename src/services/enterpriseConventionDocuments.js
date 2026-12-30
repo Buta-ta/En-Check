@@ -7,11 +7,17 @@ const nomSecurise = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 export async function listerConventionsEntreprise(enterpriseId) {
   const client = db()
   const rows = []
-  for (let offset = 0; ; offset += 500) {
-    const result = await client.from('enterprise_convention_documents').select(`${champs},enterprise_convention_document_completions(completed_at)`).eq('enterprise_id', enterpriseId).order('created_at', { ascending: false }).order('id').range(offset, offset + 499)
-    if (result.error) throw new Error('Impossible de charger les pièces conventionnelles. Vérifiez vos droits.')
-    rows.push(...(result.data || []).map((row) => ({ ...row, completed_at: (Array.isArray(row.enterprise_convention_document_completions) ? row.enterprise_convention_document_completions[0] : row.enterprise_convention_document_completions)?.completed_at || null })))
-    if (!result.data || result.data.length < 500) return rows
+  let cursor = null
+  for (;;) {
+    let query = client.from('enterprise_convention_documents').select(`${champs},enterprise_convention_document_completions(completed_at)`).eq('enterprise_id', enterpriseId).order('id', { ascending: true }).limit(500)
+    if (cursor) query = query.gt('id', cursor)
+    const result = await query
+    if (result.error || !Array.isArray(result.data)) throw new Error('Impossible de charger les pièces conventionnelles. Vérifiez vos droits.')
+    if (!result.data.length) return rows.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '') || a.id.localeCompare(b.id))
+    const last = result.data[result.data.length - 1]?.id
+    if (!last || (cursor && last <= cursor)) throw new Error('Pagination des pièces incohérente. Actualisez après contrôle des droits.')
+    rows.push(...result.data.map((row) => ({ ...row, completed_at: (Array.isArray(row.enterprise_convention_document_completions) ? row.enterprise_convention_document_completions[0] : row.enterprise_convention_document_completions)?.completed_at || null })))
+    cursor = last
   }
 }
 

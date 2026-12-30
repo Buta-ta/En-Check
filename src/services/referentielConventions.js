@@ -26,13 +26,19 @@ export async function lireReperesConventionPersistants({ versionId, contexte, de
   if (version.fin_statut !== 'connue' && version.fin_statut !== 'inconnue') throw new Error('Statut de fin documentaire incohérent.')
   if ((version.fin_statut === 'inconnue' && version.fin != null) || (version.fin_statut === 'connue' && !version.fin)) throw new Error('Bornes documentaires incohérentes.')
   const reperes = []
-  for (let offset = 0; ; offset += 500) {
-    const result = await client.from('convention_regles_documentaires')
+  let curseur = null
+  for (;;) {
+    let query = client.from('convention_regles_documentaires')
       .select('id,version_id,contexte,articles,description,limites').eq('version_id', version.id).eq('contexte', contexte)
-      .order('id', { ascending: true }).range(offset, offset + 499)
+      .order('id', { ascending: true }).limit(500)
+    if (curseur) query = query.gt('id', curseur)
+    const result = await query
     if (result.error || !Array.isArray(result.data)) throw new Error('Impossible de lire les repères documentaires. Réessayez après contrôle des droits.')
+    if (!result.data.length) break
+    const dernier = result.data[result.data.length - 1]?.id
+    if (!dernier || (curseur && dernier <= curseur)) throw new Error('Pagination documentaire incohérente.')
     reperes.push(...result.data)
-    if (result.data.length < 500) break
+    curseur = dernier
   }
   return {
     sansEffetPaie: true, contexte, periode,
@@ -48,15 +54,21 @@ export async function lireReperesConventionPersistants({ versionId, contexte, de
 export async function listerVersionsConventionPersistantes() {
   const versions = []
   const client = db()
-  for (let offset = 0; ; offset += 500) {
-    const result = await client.from('convention_versions')
-      .select('id,libelle,convention_textes(titre,pays_code)').order('id', { ascending: true }).range(offset, offset + 499)
+  let curseur = null
+  for (;;) {
+    let query = client.from('convention_versions')
+      .select('id,libelle,convention_textes(titre,pays_code)').order('id', { ascending: true }).limit(500)
+    if (curseur) query = query.gt('id', curseur)
+    const result = await query
     if (result.error || !Array.isArray(result.data)) throw new Error('Référentiel indisponible ou accès refusé.')
+    if (!result.data.length) return versions
+    const dernier = result.data[result.data.length - 1]?.id
+    if (!dernier || (curseur && dernier <= curseur)) throw new Error('Pagination documentaire incohérente.')
     for (const item of result.data) {
       const texte = Array.isArray(item.convention_textes) ? (item.convention_textes.length === 1 ? item.convention_textes[0] : null) : item.convention_textes
       if (!texte) throw new Error('Texte associé inaccessible : vérification des droits nécessaire.')
       versions.push({ id: item.id, libelle: item.libelle, titre: texte.titre, pays: texte.pays_code })
     }
-    if (result.data.length < 500) return versions
+    curseur = dernier
   }
 }

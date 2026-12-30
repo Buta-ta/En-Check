@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mock = vi.hoisted(() => ({ client: null }))
 vi.mock('../../lib/db', () => ({ db: () => mock.client }))
-import { reprendreConvention } from '../enterpriseConventionDocuments'
+import { listerConventionsEntreprise, reprendreConvention } from '../enterpriseConventionDocuments'
 const file = { name: 'accord.pdf', type: 'application/pdf', size: 15 }
 const document = { id: 'doc', uploaded_by: 'admin', file_name: file.name, mime_type: file.type, size_bytes: file.size, file_path: 'chemin' }
 let completion, upload, remove
@@ -38,5 +38,26 @@ describe('reprise du dépôt conventionnel', () => {
     completion = true
     expect(await reprendreConvention({ document, file, adminId: 'admin' })).toEqual({ complete: true })
     expect(upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('liste des pièces', () => {
+  it('continue au-delà de la limite serveur et trie les dates', async () => {
+    const rows = [
+      { id: 'a', created_at: '2025-01-01', enterprise_convention_document_completions: null },
+      { id: 'b', created_at: '2025-02-01', enterprise_convention_document_completions: { completed_at: '2025-02-02' } },
+    ]
+    mock.client.from = () => ({ select: () => ({ eq: () => ({ order: () => {
+      let cursor = null
+      const query = { limit: () => query, gt: (_key, value) => { cursor = value; return query }, then: (resolve, reject) => Promise.resolve({ data: rows.filter((row) => !cursor || row.id > cursor).slice(0, 1), error: null }).then(resolve, reject) }
+      return query
+    } }) }) })
+    const result = await listerConventionsEntreprise('ent')
+    expect(result.map((row) => row.id)).toEqual(['b', 'a'])
+    expect(result[0].completed_at).toBe('2025-02-02')
+  })
+  it('ne transforme pas une réponse invalide en liste vide', async () => {
+    mock.client.from = () => ({ select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: null, error: null }) }) }) }) })
+    await expect(listerConventionsEntreprise('ent')).rejects.toThrow('Impossible de charger')
   })
 })

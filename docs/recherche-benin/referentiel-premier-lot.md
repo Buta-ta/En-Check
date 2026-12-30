@@ -85,3 +85,7 @@ Dans l'onglet expérimental, les réservations en attente affichent leur date lo
 ## Revue des refus indéterminés
 
 La revue locale de la fonction privilégiée du coffre a identifié un cas de défense en profondeur : en PL/pgSQL, un contrôle `IF NOT ...` ne refuse pas une valeur SQL NULL. La migration préparatoire traite désormais explicitement comme refus un accès entreprise ou une permission de modification indéterminés ; une action absente est également refusée. Le contrôle de lecture transforme aussi une permission indéterminée en refus explicite. Un test PGlite simule ces valeurs, mais ne prouve pas le comportement des fonctions réelles ni des politiques Storage en production. Migration toujours non appliquée ; rôles personnalisés toujours bloqués et aucune purge autorisée.
+
+## Pagination des listes expérimentales
+
+La lecture des versions, des repères et des pièces avance désormais par identifiant jusqu'à une page vide, y compris si PostgREST impose une limite inférieure aux 500 lignes demandées. Une réponse invalide ou un curseur qui ne progresse pas provoque une erreur au lieu de présenter une liste tronquée comme complète. Les pièces sont retriées par date après lecture. Ces requêtes successives ne constituent pas un instantané transactionnel : une insertion concurrente avant le curseur peut ne pas apparaître avant actualisation. La visibilité reste limitée par les droits et les tests avec le vrai PostgREST et des sessions réelles restent à faire ; aucun droit ni durée de conservation ne change.
