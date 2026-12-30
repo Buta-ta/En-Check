@@ -8465,3 +8465,43 @@
   .pointages-afrotech-shell .pointages-filter-row > div { flex-basis:calc(50% - 5px); }
   .pointages-afrotech-shell .pointages-toolbar-actions { justify-content:flex-end; }
 }
+
+/* Keep the 24h chart in proportion now that the filters occupy its neighbor column. */
+.pointages-afrotech-shell .pointages-flow-tools-layout {
+  grid-template-columns:minmax(0,1.15fr) minmax(350px,1fr);
+  gap:12px;
+}
+.pointages-afrotech-shell .pointages-flow-tools-layout > .pointages-charts-grid {
+  width:100%;
+  min-width:0;
+}
+.pointages-afrotech-shell .pointages-chart-card {
+  min-width:0;
+  padding:10px 12px 9px;
+}
+.pointages-afrotech-shell .pointages-chart-header { gap:6px 10px; }
+.pointages-afrotech-shell .pointages-chart-header h3 { font-size:13px; }
+.pointages-afrotech-shell .pointages-chart-header p { font-size:10px; }
+.pointages-afrotech-shell .pointages-chart-legend { gap:8px; font-size:10px; }
+.pointages-afrotech-shell .pointages-hourly-svg {
+  height:clamp(145px,14vw,175px);
+}
+.pointages-afrotech-shell .pointages-hourly-detail {
+  margin-top:6px;
+  padding:8px 10px;
+  border-radius:10px;
+}
+.pointages-afrotech-shell .pointages-hourly-detail-head { gap:7px; margin-bottom:5px; }
+.pointages-afrotech-shell .pointages-hourly-detail-head strong { font-size:.84rem; }
+.pointages-afrotech-shell .pointages-hourly-detail-head span,
+.pointages-afrotech-shell .pointages-hourly-detail-empty { font-size:.72rem; }
+.pointages-afrotech-shell .pointages-hourly-detail-empty { margin-bottom:5px; }
+.pointages-afrotech-shell .pointages-hourly-detail-hint { font-size:.64rem; }
+.pointages-afrotech-shell .pointages-hourly-detail-hint.is-idle { margin-top:5px; }
+@media(max-width:1080px) {
+  .pointages-afrotech-shell .pointages-flow-tools-layout { grid-template-columns:minmax(0,1fr) minmax(310px,.95fr); }
+}
+@media(max-width:820px) {
+  .pointages-afrotech-shell .pointages-flow-tools-layout { grid-template-columns:minmax(0,1fr); }
+  .pointages-afrotech-shell .pointages-hourly-svg { height:clamp(155px,25vw,195px); }
+}
