@@ -17,17 +17,23 @@ const demoScheduleRequests = [
   { id: 'request-1', created_at: new Date(previewTimestamp - 2 * 60 * 60_000).toISOString(), employees: { first_name: 'Paule', last_name: 'Hountondji', matricule: 'KOR-008' } },
 ]
 
+// Les relations suivent la réponse Supabase afin que le raccourci de la démo
+// puisse réellement ouvrir la modale d’arbitrage.
 const demoConflicts = [
   {
     id: 'preview-conflict-mireille',
+    status: 'pending',
+    absence_id: 'preview-absence-mireille',
     employees: { first_name: 'Mireille', last_name: 'Ahouansou', matricule: 'KOR-014' },
-    absences: { reason: 'Congé planifié', start_date: todayIso, end_date: todayIso },
+    absences: { id: 'preview-absence-mireille', reason: 'conge', start_date: todayIso, end_date: todayIso, enterprises: { timezone: 'UTC' } },
     attendances: { check_time: today.toISOString(), check_type: 'in' },
   },
   {
     id: 'preview-conflict-simon',
+    status: 'pending',
+    absence_id: 'preview-absence-simon',
     employees: { first_name: 'Simon', last_name: 'Dossou', matricule: 'KOR-026' },
-    absences: { reason: 'Absence déclarée', start_date: todayIso, end_date: todayIso },
+    absences: { id: 'preview-absence-simon', reason: 'maladie', start_date: todayIso, end_date: todayIso, enterprises: { timezone: 'UTC' } },
     attendances: { check_time: today.toISOString(), check_type: 'in' },
   },
 ]

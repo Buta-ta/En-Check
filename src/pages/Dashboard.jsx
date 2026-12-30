@@ -333,7 +333,7 @@ export default function Dashboard() {
     try {
       let conflictQuery = supabase
         .from('attendance_conflicts')
-        .select(`*, employees (id, first_name, last_name, matricule, photo_url), absences (id, reason, start_date, end_date), attendances (id, check_time, check_type)`)
+        .select(`*, employees (id, first_name, last_name, matricule, photo_url), absences (id, reason, start_date, end_date, enterprises (timezone)), attendances (id, check_time, check_type)`)
         .eq('status', 'pending')
         .order('created_at', { ascending: false })
 

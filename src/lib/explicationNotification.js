@@ -41,7 +41,7 @@ export function pourquoiNotification(n = {}) {
   }
   if (cle.startsWith('radar_')) {
     if (/^Absence non déclarée/.test(n.title || '')) {
-      return 'La règle signale un salarié actif sans aucun pointage aujourd’hui et sans absence déclarée. Elle ne regarde ni son planning ni ses jours de repos : vérifiez qu’il devait travailler.'
+      return 'Cette alerte ne devrait apparaître qu’après l’heure de fin prévue au planning, un jour travaillé non férié, sans pointage ni absence déclarée. Si elle arrive avant, vérifiez le signal et le planning.'
     }
     return 'Le radar a repéré cet écart à partir des pointages et des plannings. Le détail indique ce qu’il faut vérifier.'
   }
@@ -55,7 +55,7 @@ export function elementsNotification(n = {}) {
   if (/^Absence non déclarée : /.test(n.title || '')) {
     return [{
       employe: n.title.replace(/^Absence non déclarée : /, ''),
-      detail: 'Aucun pointage ni absence déclarée aujourd’hui',
+      detail: 'Aucun pointage ni absence déclarée après la fin prévue',
       photoUrl: n.employePhotoUrl || '',
     }]
   }

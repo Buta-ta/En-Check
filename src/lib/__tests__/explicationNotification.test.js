@@ -34,15 +34,18 @@ describe('explicationNotification', () => {
 
 describe('radar « absence non déclarée »', () => {
   const n = { key: 'radar_1', title: 'Absence non déclarée : Emma BAYLE', subtitle: 'Aucun pointage enregistré ce jour (29/12/2026, fuseau Africa/Porto-Novo) et aucun congé/absence validé.', timestamp: '2026-12-28T23:00:00Z' }
-  it('explique la règle, sans répéter le détail', () => {
+  it('explique que le signal n’est attendu qu’après la fin prévue du poste', () => {
     const e = explicationNotification(n)
-    expect(e.pourquoi).toMatch(/ne regarde ni son planning/)
+    expect(e.pourquoi).toMatch(/après l’heure de fin prévue au planning/)
+    expect(e.pourquoi).toMatch(/jour travaillé non férié/)
+    expect(e.pourquoi).toMatch(/Si elle arrive avant/)
     expect(e.pourquoi).not.toBe(n.subtitle)
   })
   it('nomme le salarié concerné', () => {
     const e = explicationNotification(n)
     expect(e.listeDisponible).toBe(true)
     expect(e.elements[0].employe).toBe('Emma BAYLE')
+    expect(e.elements[0].detail).toMatch(/après la fin prévue/)
   })
 
   it('montre la photo du salarié concerné dans une annonce « absence non déclarée »', () => {

@@ -7,6 +7,7 @@ import {
 } from '../attendanceConflicts'
 
 const PAGE = readFileSync('src/pages/Absences.jsx', 'utf8')
+const MODAL = readFileSync('src/components/ConflitAbsenceModal.jsx', 'utf8')
 
 function blocEntre(debut, fin) {
   const i = PAGE.indexOf(debut)
@@ -56,29 +57,30 @@ describe('Absences — accès et examen des conflits en attente', () => {
     expect(PAGE).toContain('onClick={() => onManageConflict(absence, conflict)}')
   })
 
-  it('charge le pointage réel lié par attendance_id et donne le contexte avant les trois décisions', () => {
+  it('charge le pointage réel lié et monte la même modale de décision que le tableau de bord', () => {
     const ouverture = blocEntre(
       'const openConflictModal = async (absence, conflict) => {',
       'const resolveConflict = async (action) => {',
-    )
-    const modal = blocEntre(
-      '{/* ═══ MODALE D\'ARBITRAGE DU CONFLIT ═══ */}',
-      '{/* ═══ VISUALISEUR DOCUMENT ═══ */}',
     )
 
     expect(ouverture).toContain(".from('attendances')")
     expect(ouverture).toContain(".eq('id', conflict.attendance_id)")
     expect(ouverture).toContain('attendanceLoading')
-    expect(modal).toContain('Absence déclarée')
-    expect(modal).toContain('Présence pointée')
-    expect(modal).toContain('formatDateTimeFr(selectedConflictData.attendance.check_time, selectedConflictData.absence.enterprises?.timezone)')
-    expect(modal).toContain('Le pointage reste conservé quelle que soit la décision.')
-    expect(modal).toContain('disabled={resolvingConflict || selectedConflictData.attendanceLoading}')
-    expect(modal).toContain('data-testid={`abs-conflit-action-${item.action}`}')
-    expect(modal).toContain("action: 'kept_absence'")
-    expect(modal).toContain("action: 'cancelled_absence'")
-    expect(modal).toContain("action: 'ignored_conflict'")
-    expect(modal).not.toContain('08:47')
-    expect(modal).not.toContain('12:31')
+    expect(PAGE).toContain('<ConflitAbsenceModal')
+    expect(PAGE).toContain('attendance={selectedConflictData.attendance}')
+    expect(PAGE).toContain('attendanceLoading={selectedConflictData.attendanceLoading}')
+    expect(PAGE).toContain('onResolve={resolveConflict}')
+    expect(MODAL).toContain('Examiner le conflit')
+    expect(MODAL).toContain('Motif d’absence')
+    expect(MODAL).toContain('Pointage réel')
+    expect(MODAL).toContain('Rien n’est modifié avant votre choix ; le pointage reste conservé.')
+    expect(MODAL).toContain('formatPointage(attendance, absence?.enterprises?.timezone)')
+    expect(MODAL).toContain('disabled={resolving || attendanceLoading || !onResolve}')
+    expect(MODAL).toContain('data-testid={`abs-conflit-action-${action}`}')
+    expect(MODAL).toContain("action: 'kept_absence'")
+    expect(MODAL).toContain("action: 'cancelled_absence'")
+    expect(MODAL).toContain("action: 'ignored_conflict'")
+    expect(MODAL).not.toContain('08:47')
+    expect(MODAL).not.toContain('12:31')
   })
 })
