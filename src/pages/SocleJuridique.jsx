@@ -22,11 +22,11 @@
 //   · refuse d'écrire sans les quatre preuves : valeur, date d'effet, source,
 //     motif. Le refus est dit AVANT l'aller-retour.
 //
-// ⚠️ CE QUE LA PAGE NE FAIT PAS, ET QUI EST ÉCRIT À L'ÉCRAN
-//   Le socle n'est pas encore branché aux calculs. Enregistrer une valeur ici
-//   ne change AUCUN bulletin : le branchement est un lot distinct. Laisser
-//   croire le contraire serait la faute la plus grave que cette page puisse
-//   commettre.
+// ⚠️ PORTÉE DU BRANCHEMENT
+//   Le barème des heures supplémentaires possède un chemin de lecture du socle,
+//   avec repli visible sur la fiche pays en cas d'échec. Cela ne signifie pas
+//   que toutes les règles de cette page alimentent les calculs : chaque domaine
+//   doit être explicitement branché et testé.
 //
 // Maquette : aucune. La charte s'applique telle quelle (D-013, D-016, D-020) :
 // trois tailles de texte, rayons {6, 8, 11, 12, 999}, ombre dure à flou zéro,
@@ -196,7 +196,7 @@ export default function SocleJuridique() {
         dateEffet: saisie.dateEffet,
         libelle: cible.libelle,
       })
-      setMessage('Version enregistrée. Aucun bulletin n’a changé : le socle n’est pas encore branché aux calculs.')
+      setMessage('Version enregistrée. Seuls les calculs explicitement reliés au socle peuvent utiliser cette règle ; vérifiez le parcours métier concerné.')
       setCible(null)
       await charger(pays)
     } catch (e) {
@@ -262,8 +262,9 @@ export default function SocleJuridique() {
         <p className="socle-avertissement" role="note">
           <Info size={15} aria-hidden="true" />
           <span>
-            Ce socle est <strong>enregistré et prouvé</strong>, mais <strong>pas encore branché</strong> aux
-            calculs. Une valeur modifiée ici ne change aucun bulletin avant le lot de branchement.
+            Le barème des heures supplémentaires dispose d’un branchement au socle, mais les autres domaines
+            ne sont pas automatiquement reliés. Une valeur ne peut influer sur un calcul que si sa lecture,
+            sa source et le parcours métier correspondant sont opérationnels et validés.
           </span>
         </p>
 
@@ -278,11 +279,11 @@ export default function SocleJuridique() {
           </label>
 
           <ul className="socle-compte" aria-label="État du socle">
-            <li><strong>{comparaison.resume.total}</strong> règles</li>
-            <li><strong>{comparaison.resume.identique}</strong> identiques à la fiche</li>
-            <li><strong>{comparaison.resume.aReprendre}</strong> à reprendre</li>
-            <li data-ton={nonRevérifiees > 0 ? 'attention' : 'ok'}>
-              <strong>{nonRevérifiees}</strong> non revérifiées depuis plus d’un an
+            <li><strong>{erreur ? '—' : comparaison.resume.total}</strong> règles comparables</li>
+            <li><strong>{erreur ? '—' : comparaison.resume.identique}</strong> identiques à la fiche</li>
+            <li><strong>{erreur ? '—' : comparaison.resume.aReprendre}</strong> à reprendre</li>
+            <li data-ton={erreur ? 'inconnu' : nonRevérifiees > 0 ? 'attention' : 'ok'}>
+              <strong>{erreur ? '—' : nonRevérifiees}</strong> non revérifiées depuis plus d’un an
             </li>
           </ul>
         </div>
@@ -303,6 +304,14 @@ export default function SocleJuridique() {
 
         {chargement ? (
           <p className="socle-vide">Lecture du socle…</p>
+        ) : erreur ? (
+          <div className="socle-vide" role="status">
+            <p>Comparaison impossible : la base n’a pas pu être lue.</p>
+            <p className="socle-vide-aide">
+              Les règles de la fiche pays ne sont pas classées « absentes de la base » :
+              leur présence ou leur absence en base est inconnue jusqu’au rétablissement de la lecture.
+            </p>
+          </div>
         ) : comparaison.lignes.length === 0 ? (
           <div className="socle-vide">
             <p>Aucune règle enregistrée pour ce pays.</p>
