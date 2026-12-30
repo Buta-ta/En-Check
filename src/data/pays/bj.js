@@ -1784,6 +1784,13 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 1 / 10,
           unite: 'fraction de la durée contractuelle, AU PLUS',
           article: 'arrêté 469 du 31/12/2004, art. 5',
+          // Rattachement propre à cette règle (pas hérité des sources parentes).
+          // La preuve reste RESUME_SEULEMENT et l'applicabilité au cas concret
+          // n'est pas déduite ici. Format de travail, sans contrat DB approuvé.
+          sourcesRegle: [
+            { sourceKey: 'arrete_temps_partiel_2004', role: 'fondement', article: 'art. 5', preuve: PREUVE.RESUME_SEULEMENT },
+          ],
+          applicabilite: 'a_etablir',
           nature: 'plafond',
           /**
            * ⚠️ POURQUOI 1/10 ET NON UN NOMBRE D'HEURES.
@@ -1809,6 +1816,12 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 'duree_legale',
           unite: 'mur à ne pas franchir',
           article: 'arrêté 469 du 31/12/2004, art. 5',
+          // Même fondement cité, mais règle distincte; ne pas hériter de
+          // l'obligation parente comme si elle prouvait chaque ligne.
+          sourcesRegle: [
+            { sourceKey: 'arrete_temps_partiel_2004', role: 'fondement', article: 'art. 5', preuve: PREUVE.RESUME_SEULEMENT },
+          ],
+          applicabilite: 'a_etablir',
           nature: 'plafond_absolu',
           /**
            * 🔴 C'EST LE PLAFOND LE PLUS GRAVE DES DEUX, et il est distinct du

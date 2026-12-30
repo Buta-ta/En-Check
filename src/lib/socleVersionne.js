@@ -48,7 +48,7 @@
  *    où elles sont lisibles. Le socle versionné ne prétend pas tout porter.
  *
  * @param {Array} obligations  les obligations d'une fiche pays
- * @returns {Array<{domaine, cle, libelle, valeur, unite, article, sourceId}>}
+ * @returns {Array<{domaine, cle, libelle, valeur, unite, article, sourceId, sourcesRegle, applicabilite}>}
  */
 export function reglesNumeriques(obligations = []) {
   const sortie = []
@@ -66,8 +66,14 @@ export function reglesNumeriques(obligations = []) {
         //  L'article tel qu'il est écrit dans la fiche (« art. 147 »). C'est
         //  lui qui sera confronté au socle, pas un numéro reconstitué.
         article: regle.article ?? null,
-        //  La première source de l'obligation : c'est celle qui fonde la règle
-        //  quand la règle elle-même ne nomme pas sa source.
+        // Les rattachements au niveau de la règle priment; les sources parentes
+        // restent disponibles pour compatibilité, mais ne sont pas une preuve
+        // automatique du fondement de chaque ligne.
+        sourcesRegle: Array.isArray(regle.sourcesRegle) ? regle.sourcesRegle : [],
+        applicabilite: regle.applicabilite ?? 'non_renseignee',
+        // Compatibilité uniquement : identifiant historique de la première
+        // source parente. Ne pas l'interpréter comme fondement lorsque sourcesRegle
+        // est vide; les nouveaux consommateurs doivent lire sourcesRegle.
         sourceId: Array.isArray(obligation.sources) ? (obligation.sources[0] ?? null) : null,
         //  Les sources de l'obligation entières, pour que l'écran puisse dire
         //  « cette valeur vient de tel texte » sans relire la fiche.

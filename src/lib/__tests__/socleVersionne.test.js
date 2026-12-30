@@ -58,6 +58,16 @@ describe('1. Le module lit la fiche réelle', () => {
     expect(r.unite).toBe('heures')
     expect(r.article).toBe('art. 142')
   })
+
+  it('une source explicitement attachée à une règle ne se confond pas avec celles de son obligation parente', () => {
+    const r = reglesNumeriques(OBLIGATIONS_BJ).find((x) => x.cle === 'heures_complementaires_plafond')
+    expect(r.sourcesRegle).toEqual([
+      { sourceKey: 'arrete_temps_partiel_2004', role: 'fondement', article: 'art. 5', preuve: 'RESUME_SEULEMENT' },
+    ])
+    expect(r.applicabilite).toBe('a_etablir')
+    expect(r.sources).toEqual(['loi_2017_05', 'cct_2005'])
+    expect(r.sourceId).toBe('loi_2017_05') // legacy field; not the rule-level attribution
+  })
 })
 
 describe('2. Comparer : cinq états, aucun déguisé', () => {
