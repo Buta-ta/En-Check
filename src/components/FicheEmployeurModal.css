@@ -40,3 +40,24 @@
   max-height: 100%;
   object-fit: contain;
 }
+
+/* Exemples facultatifs : mêmes papiers et trait de feutre que la fiche. */
+.fiche-v2--postit .fiche-employeur-secteurs-exemples {
+  margin-top: var(--charte-espace-2);
+  padding: var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: var(--fv-surface-soft);
+  color: var(--fv-text);
+  box-shadow: var(--charte-ombre-dure);
+}
+.fiche-v2--postit .fiche-employeur-secteurs-exemples strong { font-size: 11px; }
+.fiche-v2--postit .fiche-employeur-secteurs-exemples div { display: flex; flex-wrap: wrap; gap: var(--charte-espace-2); margin-top: var(--charte-espace-2); }
+.fiche-v2--postit .fiche-employeur-secteurs-exemples button {
+  padding: var(--charte-espace-2);
+  border: 1px solid var(--charte-encre);
+  background: var(--fv-surface);
+  color: var(--fv-text);
+  font: inherit;
+  cursor: pointer;
+}
+.fiche-v2--postit .fiche-employeur-secteurs-exemples button:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 2px; }
