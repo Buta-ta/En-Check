@@ -61,3 +61,14 @@ describe('simulation documentaire par contexte', () => {
     expect(simulerRepereConvention({ versionId: 'bj-cct-2005', contexte: 'primes', debut: '2025-02-30', fin: '2025-03-01' }).ok).toBe(false)
   })
 })
+
+
+it('signale les minima et congés non documentés sans conclure à leur absence', () => {
+  for (const contexte of ['minima', 'conges']) {
+    const r = simulerRepereConvention({ versionId: 'bj-cct-2005', contexte, debut: '2025-01-01', fin: '2025-01-31' })
+    expect(r.ok).toBe(true)
+    expect(r.reperes).toEqual([])
+    expect(r.avertissement).toContain('incomplet')
+    expect(r.sansEffetPaie).toBe(true)
+  }
+})

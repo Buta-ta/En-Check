@@ -1,6 +1,7 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
+import { sourcesConventions, versionsConventions, reperesConventions } from '../../lib/referentielConventions'
 let db
 const user = '20000000-0000-4000-8000-000000000001'
 const source = '30000000-0000-4000-8000-000000000001'
@@ -50,4 +51,45 @@ describe('référentiel documentaire préparé', () => {
     await expect(db.query(`insert into public.convention_versions(texte_id,source_id,libelle,fin_statut,limites) values ($1,$2,'Test','inconnue','Test')`,[texte.id,'30000000-0000-4000-8000-000000000002'])).rejects.toThrow()
     await expect(db.query(`insert into public.convention_versions(texte_id,source_id,libelle,fin_statut,limites) values ($1,$2,'Test','connue','Test')`,[texte.id,source])).rejects.toThrow()
   })
+})
+
+
+it('charge le premier inventaire dans une base locale éphémère sans le déclarer validé', async () => {
+  await identity(true)
+  // La table du socle est simulée : chaque source reçoit ici un identifiant
+  // local ; aucune correspondance avec une source de production n'est présumée.
+  const sources = new Map()
+  await db.exec('reset role')
+  for (const sourceItem of sourcesConventions) {
+    const id = crypto.randomUUID()
+    await db.query('insert into public.encheck_socle_sources(id) values ($1)', [id])
+    sources.set(sourceItem.id, id)
+  }
+  await identity(true)
+  const versions = new Map()
+  for (const item of versionsConventions) {
+    const texte = (await db.query(
+      'insert into public.convention_textes(pays_code,titre,champ) values ($1,$2,$3) returning id',
+      [item.pays, item.titre, item.champ],
+    )).rows[0]
+    const sourceItem = sourcesConventions.find((candidate) => candidate.id === item.sourceId)
+    expect(sourceItem?.pays).toBe(item.pays)
+    const version = (await db.query(
+      'insert into public.convention_versions(texte_id,source_id,libelle,debut,fin,fin_statut,limites) values ($1,$2,$3,$4,$5,$6,$7) returning id',
+      [texte.id, sources.get(item.sourceId), item.version, item.debut, item.fin, item.finStatut, sourceItem.limites],
+    )).rows[0]
+    versions.set(item.id, version.id)
+  }
+  for (const item of reperesConventions) {
+    expect(item.etat).toBe('a_verifier')
+    await db.query(
+      'insert into public.convention_regles_documentaires(version_id,contexte,articles,description,limites) values ($1,$2,$3,$4,$5)',
+      [versions.get(item.versionId), item.contexte, item.articles, item.note, 'Repère documentaire à vérifier ; aucune validation ni applicabilité établie.'],
+    )
+  }
+  const result = await db.query(`select
+    (select count(*)::int from public.convention_versions where id = any($1::uuid[])) as versions,
+    (select count(*)::int from public.convention_regles_documentaires where version_id = any($1::uuid[])) as reperes,
+    (select count(*)::int from public.convention_examens e join public.convention_regles_documentaires r on r.id=e.regle_id where r.version_id = any($1::uuid[])) as avis`, [[...versions.values()]])
+  expect(result.rows[0]).toEqual({ versions: versionsConventions.length, reperes: reperesConventions.length, avis: 0 })
 })

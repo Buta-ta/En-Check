@@ -75,7 +75,7 @@ export function simulerDossierConvention({ scenario, debut, fin } = {}) {
 export function simulerRepereConvention({ versionId, contexte, debut, fin } = {}) {
   // Référentiel statique préparatoire, pas la base ni un profil d'entreprise.
   const version = versionsConventions.find((item) => item.id === versionId)
-  if (!version || !['heures_supplementaires', 'classification', 'primes'].includes(contexte)) {
+  if (!version || !['heures_supplementaires', 'classification', 'minima', 'primes', 'conges', 'autre'].includes(contexte)) {
     return { ok: false, erreur: 'Version ou contexte non disponible dans cet inventaire.', sansEffetPaie: true }
   }
   if (!dateValide(debut) || !dateValide(fin) || debut > fin) {
