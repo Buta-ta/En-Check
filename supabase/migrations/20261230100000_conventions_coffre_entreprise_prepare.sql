@@ -50,15 +50,15 @@ create function public.encheck_company_convention_object_allowed(p_name text, p_
 returns boolean language plpgsql stable security definer set search_path = pg_catalog, public as $$
 declare parts text[] := string_to_array(coalesce(p_name,''), '/'); eid uuid; aid uuid; did uuid;
 begin
- if cardinality(parts) <> 5 or parts[1] <> 'company-conventions' or parts[5] in ('','.','..') or p_action not in ('read','insert','complete') then return false; end if;
+ if cardinality(parts) <> 5 or parts[1] <> 'company-conventions' or parts[5] in ('','.','..') or p_action is null or p_action not in ('read','insert','complete') then return false; end if;
  begin eid := parts[2]::uuid; aid := parts[3]::uuid; did := parts[4]::uuid;
  exception when invalid_text_representation then return false; end;
- if not coalesce(public.encheck_mfa_access_allowed(),false) or public.current_admin_id() is null or not public.admin_has_access_to_enterprise(eid) then return false; end if;
+ if not coalesce(public.encheck_mfa_access_allowed(),false) or public.current_admin_id() is null or not coalesce(public.admin_has_access_to_enterprise(eid),false) then return false; end if;
  if p_action = 'read' then
-   return (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','read',eid))
+   return coalesce(public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','read',eid),false)
      and exists (select 1 from public.enterprise_convention_documents d join public.enterprise_convention_document_completions c on c.document_id=d.id where d.id=did and d.enterprise_id=eid and d.uploaded_by=aid and d.file_path=p_name);
  end if;
- if aid <> public.current_admin_id() or not (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','update',eid)) then return false; end if;
+ if aid <> public.current_admin_id() or not coalesce(public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','update',eid),false) then return false; end if;
  if not exists (select 1 from public.enterprise_convention_documents d where d.id=did and d.enterprise_id=eid and d.uploaded_by=aid and d.file_path=p_name) then return false; end if;
  if p_action='complete' then
    return exists (select 1 from storage.objects o where o.bucket_id='employee-hr-documents' and o.name=p_name);

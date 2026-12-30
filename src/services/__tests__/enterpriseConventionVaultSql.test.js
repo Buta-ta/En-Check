@@ -23,9 +23,9 @@ beforeAll(async () => {
     grant usage on all sequences in schema storage to authenticated;
     create function public.encheck_mfa_access_allowed() returns boolean language sql stable as $$select current_setting('app.mfa',true)='yes'$$;
     create function public.current_admin_id() returns uuid language sql stable as $$select nullif(current_setting('app.admin',true),'')::uuid$$;
-    create function public.admin_has_access_to_enterprise(uuid) returns boolean language sql stable as $$select $1::text=current_setting('app.tenant',true)$$;
+    create function public.admin_has_access_to_enterprise(uuid) returns boolean language sql stable as $$select case when current_setting('app.tenant',true)='null' then null else $1::text=current_setting('app.tenant',true) end$$;
     create function public.encheck_custom_role_id() returns uuid language sql stable as $$select case when current_setting('app.permission',true)='yes' then null else '${doc}'::uuid end$$;
-    create function public.encheck_custom_has_permission(text,text,uuid) returns boolean language sql stable as $$select current_setting('app.permission',true)='allow'$$;
+    create function public.encheck_custom_has_permission(text,text,uuid) returns boolean language sql stable as $$select case when current_setting('app.permission',true)='null' then null else current_setting('app.permission',true)='allow' end$$;
     create policy legacy_leaky_read on storage.objects for select to authenticated using (current_setting('app.legacy',true)='yes');
     create policy legacy_leaky_delete on storage.objects for delete to authenticated using (true);`)
   await db.exec(readFileSync(new URL('../../../supabase/migrations/20261230100000_conventions_coffre_entreprise_prepare.sql',import.meta.url),'utf8'))
@@ -53,6 +53,18 @@ describe('réservation et finalisation du coffre entreprise', () => {
     await identity(admin,a,'allow')
     await expect(db.query(`insert into public.enterprise_convention_documents(id,enterprise_id,uploaded_by,document_type,title,file_name,file_path,mime_type,size_bytes) values ($1,$2,$3,'convention','Autre','accord.pdf',$4,'application/pdf',10)`, ['30000000-0000-4000-8000-000000000002',a,admin,`company-conventions/${a}/${admin}/30000000-0000-4000-8000-000000000002/accord.pdf`])).rejects.toThrow()
     await expect(db.query('insert into public.enterprise_convention_document_completions(document_id) values ($1)',[doc])).rejects.toThrow()
+  })
+  it('refuse les résultats indéterminés des contrôles dans la fonction privilégiée', async () => {
+    await identity(admin,'null')
+    for (const action of ['read', 'insert', 'complete']) {
+      expect((await db.query('select public.encheck_company_convention_object_allowed($1,$2) as allowed',[path,action])).rows[0].allowed).toBe(false)
+    }
+    await identity(admin,a,'null')
+    for (const action of ['read', 'insert', 'complete']) {
+      expect((await db.query('select public.encheck_company_convention_object_allowed($1,$2) as allowed',[path,action])).rows[0].allowed).toBe(false)
+    }
+    await identity(admin,a)
+    expect((await db.query('select public.encheck_company_convention_object_allowed($1,null) as allowed',[path])).rows[0].allowed).toBe(false)
   })
   it('finalise une seule fois, rend le fichier visible et bloque suppression et remplacement', async () => {
     await identity(admin,a)
