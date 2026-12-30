@@ -1,6 +1,6 @@
 # Coordination — fiche pays, droit et conventions collectives (Bénin)
 
-**Statut : proposition de coordination à valider entre les deux chantiers.** Ce document ne vaut ni décision juridique, ni approbation d'un modèle de données, ni autorisation de migration. Aucune modification commune n'est proposée comme déjà acceptée.
+**Statut : accord de principe technique sur plusieurs points; contrat détaillé encore à valider entre les deux chantiers.** Ce document ne vaut ni décision juridique, ni approbation finale d'un modèle de données, ni autorisation de migration. Aucune migration n'est autorisée.
 
 ## Objectif produit partagé
 
@@ -32,12 +32,11 @@ Ne pas inférer le fondement d'une règle numérique par `obligation.sources[0]`
 - le niveau de preuve et la date/étendue de lecture réellement déclarés;
 - les limites et incertitudes qui affectent l'application.
 
-Deux options de stockage à arbitrer ensemble, sans migration avant décision :
+**Accord de principe échangé :** liens règle–source multiples avec un rôle explicite, sans imposer un fondement unique. Plusieurs liens `fondement` peuvent être nécessaires; zéro fondement identifié reste un état valide pendant la recherche. Tant qu'aucun fondement et aucune applicabilité ne sont établis, le produit peut montrer la règle comme information en examen, mais ne doit pas l'utiliser silencieusement comme droit vérifié dans un calcul. L'état d'applicabilité reste distinct de l'état de preuve.
 
-- source fondatrice unique + références de corroboration séparées; ou
-- liens règle–source multiples avec un rôle explicite (fondement, corroboration, contexte), et une règle d'intégrité convenue sur le nombre de fondements principaux.
+**Contrat de lien proposé, encore à valider :** `rule_key + country + source_id + role + article_cite + source_version/support + portée + preuve/étendue/date de lecture + justification`; rôles provisoires `fondement`, `corroboration`, `contexte`.
 
-Les clés lisibles de la fiche (p. ex. `code_travail`) et les UUID de base sont des identifiants différents : l'interface ne doit jamais envoyer une clé de source à un paramètre UUID.
+Les clés lisibles de la fiche (p. ex. `code_travail`) et les UUID de base sont des identifiants différents. Accord de principe : la fiche/import résout explicitement `(pays, source_key)` vers l'UUID; l'interface choisit une source réelle dans le catalogue et transmet son UUID. Clé absente, ambiguë ou de mauvais pays = erreur explicite, jamais conversion devinée. La forme exacte de l'API et la stratégie de résolution restent à tester et à documenter.
 
 ### 2. Couches d'autorité/application distinctes
 
@@ -68,7 +67,7 @@ Pour un scénario de paie fictif, afficher séparément :
 ## Questions à trancher entre les deux chantiers
 
 1. Pour chaque règle du tableau des 42, quelle source précise fonde la ligne elle-même, et quelles références ne sont que celles de l'obligation parente?
-2. Quelle structure de liens règle–source retenons-nous (fondement unique + corroboration, ou association multi-rôle)? Qui possède la clé métier et qui la mappe vers l'UUID?
+2. Pour finaliser la structure multi-rôle (avec fondements multiples possibles), quels champs/états sont obligatoires et quels cas concrets du tableau des 42 justifient plusieurs fondements? Qui maintient la résolution `(pays, source_key)` vers UUID et quel est le contrat d'erreur/API?
 3. Quelles règles sont des dispositions de la CCT générale 2005, lesquelles sont des minima légaux distincts, et lesquelles ne peuvent être qualifiées sans vérifier champ/texte/version? L'article CCT 2005, art. 9 sur les essais doit rester conventionnel dans l'interface, même si la fiche parente dit `autorite: LOI`.
 4. Quelle procédure permet à l'entreprise de déclarer une convention, fournir son support/version et noter les critères d'applicabilité sans que le produit l'attribue automatiquement?
 5. Qui valide l'évolution des migrations/API partagées? À quel environnement isolé (compatible avec le plan Supabase gratuit) les tests pourront-ils être exécutés avant tout déploiement?
