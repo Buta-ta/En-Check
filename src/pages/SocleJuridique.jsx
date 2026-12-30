@@ -103,6 +103,8 @@ export default function SocleJuridique() {
   const [saisie, setSaisie] = useState({ valeur: '', article: '', sourceId: '', motif: '', dateEffet: '' })
   const [lienCible, setLienCible] = useState(null)
   const [lienSaisie, setLienSaisie] = useState({ sourceKey: '', role: 'fondement', article: '', version: '', supportUrl: '', portee: '', applicabilite: 'unknown', baseApplicabilite: '', supportType: 'unknown', independenceStatus: 'unknown', versionStatus: 'unknown', effectiveFrom: '', effectiveTo: '', amendmentStatus: 'unknown', humanReviewStatus: 'not_reviewed', reviewedBy: '', reviewedAt: '', reviewScope: '', motif: '' })
+  const [sourceFormOpen, setSourceFormOpen] = useState(false)
+  const [sourceSaisie, setSourceSaisie] = useState({ cle: '', nature: 'LOI', reference: '', editeur: '', url: '', preuve: 'NON_LU', luLe: '', lu: '', ceQuiManque: '' })
   const [message, setMessage] = useState('')
   const [enCours, setEnCours] = useState(false)
   const champValeur = useRef(null)
@@ -216,6 +218,44 @@ export default function SocleJuridique() {
       await charger(pays)
     } catch (e) {
       setMessage(e?.message || 'L’écriture a été refusée.')
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  const ouvrirCreationSource = () => {
+    setSourceSaisie({ cle: '', nature: 'LOI', reference: '', editeur: '', url: '', preuve: 'NON_LU', luLe: '', lu: '', ceQuiManque: '' })
+    setSourceFormOpen(true)
+    setMessage('')
+  }
+
+  const enregistrerSource = async () => {
+    const saisieValide = sourceSaisie.cle.trim()
+      && !sourcesCatalogue.some((source) => source.cle === sourceSaisie.cle.trim())
+      && sourceSaisie.reference.trim()
+      && (sourceSaisie.preuve === 'NON_LU' || (sourceSaisie.luLe && sourceSaisie.lu.trim()))
+      && (sourceSaisie.preuve !== 'NON_LU' || sourceSaisie.ceQuiManque.trim())
+    if (!saisieValide) return
+    setEnCours(true)
+    setMessage('')
+    try {
+      await Socle.ecrireSource({
+        pays: sourceSaisie.nature === 'SUPRANATIONAL' ? null : pays,
+        cle: sourceSaisie.cle.trim(),
+        nature: sourceSaisie.nature,
+        reference: sourceSaisie.reference.trim(),
+        preuve: sourceSaisie.preuve,
+        luLe: sourceSaisie.preuve === 'NON_LU' ? null : sourceSaisie.luLe,
+        url: sourceSaisie.url.trim() || null,
+        editeur: sourceSaisie.editeur.trim() || null,
+        lu: sourceSaisie.lu.trim() || null,
+        ceQuiManque: sourceSaisie.ceQuiManque.trim() || null,
+      })
+      setSourceFormOpen(false)
+      setMessage('Source enregistrée dans le catalogue. Cela ne valide pas son applicabilité juridique.')
+      await charger(pays)
+    } catch (e) {
+      setMessage(e?.message || 'La source n’a pas été enregistrée.')
     } finally {
       setEnCours(false)
     }
@@ -360,6 +400,9 @@ export default function SocleJuridique() {
               ))}
             </select>
           </label>
+          <button type="button" className="socle-principal" onClick={ouvrirCreationSource} disabled={enCours}>
+            Ajouter une source
+          </button>
 
           <ul className="socle-compte" aria-label="État du socle">
             <li><strong>{erreur ? '—' : comparaison.resume.total}</strong> règles comparables</li>
@@ -601,6 +644,35 @@ export default function SocleJuridique() {
                 </button>
               </footer>
             </div>
+          </div>
+        )}
+
+        {sourceFormOpen && (
+          <div className="socle-voile" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !enCours) setSourceFormOpen(false) }}>
+            <section className="socle-panneau" role="dialog" aria-modal="true" aria-labelledby="socle-source-titre">
+              <header className="socle-panneau-entete">
+                <div><p className="socle-eyebrow">Catalogue · {pays}</p><h2 id="socle-source-titre" className="socle-panneau-titre">Ajouter une source</h2></div>
+                <button type="button" className="socle-fermer" onClick={() => setSourceFormOpen(false)} aria-label="Fermer" disabled={enCours}><X size={16} /></button>
+              </header>
+              <p className="socle-vide-aide">Enregistrer un texte dans le catalogue ne valide ni son contenu ni son applicabilité. Une règle ne pourra s’y rattacher qu’avec une clé et un article explicitement choisis.</p>
+              {sourcesCatalogue.some((source) => source.cle === sourceSaisie.cle.trim()) && <p className="socle-message socle-message--erreur" role="alert">Cette clé existe déjà. Ne pas écraser l’historique du texte : utilisez une clé distincte pour une nouvelle édition ou version.</p>}
+              <div className="socle-champs">
+                <label><span>Clé unique du catalogue</span><input value={sourceSaisie.cle} onChange={(e) => setSourceSaisie((s) => ({ ...s, cle: e.target.value }))} placeholder="code_travail_1998" /></label>
+                <label><span>Nature juridique</span><select value={sourceSaisie.nature} onChange={(e) => setSourceSaisie((s) => ({ ...s, nature: e.target.value }))}>{Object.entries(Socle.NATURES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+                <label className="socle-champ-large"><span>Référence exacte</span><input value={sourceSaisie.reference} onChange={(e) => setSourceSaisie((s) => ({ ...s, reference: e.target.value }))} placeholder="Numéro, date et intitulé du texte" /></label>
+                <label><span>Éditeur / autorité</span><input value={sourceSaisie.editeur} onChange={(e) => setSourceSaisie((s) => ({ ...s, editeur: e.target.value }))} /></label>
+                <label><span>URL du support consulté</span><input type="url" value={sourceSaisie.url} onChange={(e) => setSourceSaisie((s) => ({ ...s, url: e.target.value }))} /></label>
+                <label><span>État de lecture</span><select value={sourceSaisie.preuve} onChange={(e) => setSourceSaisie((s) => ({ ...s, preuve: e.target.value }))}>{Object.entries(Socle.PREUVES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+                {sourceSaisie.preuve !== 'NON_LU' && <label><span>Date de lecture</span><input type="date" value={sourceSaisie.luLe} onChange={(e) => setSourceSaisie((s) => ({ ...s, luLe: e.target.value }))} /></label>}
+                <label className="socle-champ-large"><span>Étendue réelle de lecture</span><textarea rows={3} value={sourceSaisie.lu} onChange={(e) => setSourceSaisie((s) => ({ ...s, lu: e.target.value }))} placeholder={sourceSaisie.preuve === 'NON_LU' ? 'Laisser vide : le texte est déclaré non lu.' : 'Articles/sections effectivement consultés; préciser la nature du support.'} disabled={sourceSaisie.preuve === 'NON_LU'} /></label>
+                <label className="socle-champ-large"><span>Réserves et éléments restant à vérifier</span><textarea rows={2} value={sourceSaisie.ceQuiManque} onChange={(e) => setSourceSaisie((s) => ({ ...s, ceQuiManque: e.target.value }))} placeholder="Authenticité, version, modifications, champ d’application…" /></label>
+              </div>
+              {message && <p className="socle-message socle-message--erreur" role="alert">{message}</p>}
+              <footer className="socle-panneau-pied">
+                <button type="button" className="socle-action" onClick={() => setSourceFormOpen(false)} disabled={enCours}>Annuler</button>
+                <button type="button" className="socle-principal" onClick={enregistrerSource} disabled={enCours || !sourceSaisie.cle.trim() || sourcesCatalogue.some((source) => source.cle === sourceSaisie.cle.trim()) || !sourceSaisie.reference.trim() || (sourceSaisie.preuve !== 'NON_LU' && (!sourceSaisie.luLe || !sourceSaisie.lu.trim())) || (sourceSaisie.preuve === 'NON_LU' && !sourceSaisie.ceQuiManque.trim())}>{enCours ? 'Enregistrement…' : 'Enregistrer la source'}</button>
+              </footer>
+            </section>
           </div>
         )}
 
