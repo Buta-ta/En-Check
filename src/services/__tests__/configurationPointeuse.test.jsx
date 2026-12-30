@@ -440,18 +440,13 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(VERROU).not.toContain("'/pointeuses': 'module_pointeuses'")
   })
 
-  it('garde les deux vues dans la même page, sans le poste ni le temps de travail', async () => {
-    await ouvrir()
-    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(2)
+  it('la page n’a plus d’onglets : le journal s’ouvre depuis la carte des bornes', async () => {
+    //  Demande du 30/12 : plus de sommaire, plus de bandeau de chiffres.
+    await ouvrirBorne()
+    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(0)
+    expect(hote.querySelector('.cp-sommaire')).toBeNull()
+    expect(hote.querySelector('.cp-stele')).toBeNull()
     expect(onglet('Temps de travail')).toBeUndefined()
-    expect(onglet('Poste de pointage')).toBeUndefined()
-    expect(hote.querySelector('.cp-onglet[aria-selected="true"]').textContent).toContain('Pointeuses')
-
-    await cliquer(onglet('Journal des envois'))
-    expect(hote.querySelector('#cp-vue-journal')).not.toBeNull()
-
-    // les chiffres restent visibles dans toutes les vues
-    expect(hote.querySelectorAll('.cp-stele')).toHaveLength(4)
   })
 
   it('montre deux produits, chacun avec son image, et ouvre sa fenêtre', async () => {
@@ -790,11 +785,11 @@ describe('3. les contrats du registre', () => {
 describe('4. les gestes du registre', () => {
   it('compte les machines réelles et les montre', async () => {
     await ouvrirBorne()
-    const chiffres = [...hote.querySelectorAll('.cp-stele-nombre')].map((n) => n.textContent)
-    expect(chiffres).toEqual(['1', '1', '1', '1'])
+    const chiffres = hote.querySelector('.cp-produit-chiffre').textContent
+    expect(chiffres).toContain('1 enregistrée')
+    expect(chiffres).toContain('1 en ligne')
     expect(hote.textContent).toContain('Pointeuse entrée dépôt')
     expect(hote.textContent).toContain('AANF123456789')
-    expect(hote.textContent).toContain('Africa/Douala')
   })
 
   it('enregistre une pointeuse et affiche sa clé', async () => {
@@ -856,7 +851,7 @@ describe('4. les gestes du registre', () => {
 
   it('montre le journal et signale les numéros non attribués', async () => {
     await ouvrirBorne()
-    await cliquer(onglet('Journal des envois'))
+    await cliquer(bouton('Journal des envois'))
 
     const lignes = hote.querySelectorAll('.cp-tableau tbody tr')
     expect(lignes).toHaveLength(1)
@@ -1017,8 +1012,6 @@ describe('7. les règles de dessin', () => {
     expect(CSS).toMatch(/\.cp-depannage-chevron/)
     expect(CSS).toMatch(/\.cp-onglet\[aria-selected='true'\]/)
     expect(CSS).toMatch(/\.cp-sceau/)
-    expect(PAGE).toContain('role="tablist"')
-    expect(PAGE).toContain('role="tabpanel"')
   })
 
   it('a un chargement dessiné, pas une roue photo', () => {
