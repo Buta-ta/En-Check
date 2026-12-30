@@ -8496,3 +8496,31 @@
   .pointages-afrotech-shell .pointages-flow-tools-layout { grid-template-columns:minmax(0,1fr); }
   .pointages-afrotech-shell .pointages-hourly-svg { height:clamp(155px,25vw,195px); }
 }
+.pointages-afrotech-shell .pointages-date-picker-trigger {
+  display:inline-flex;
+  min-width:0;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding:5px 3px;
+  border:0;
+  background:transparent;
+  color:#302219;
+  font:inherit;
+  cursor:pointer;
+}
+.pointages-afrotech-shell .pointages-date-picker-trigger:focus-visible {
+  outline:2px solid #302219;
+  outline-offset:2px;
+  border-radius:5px;
+}
+.pointages-afrotech-shell .pointages-date-native {
+  position:absolute;
+  width:1px!important;
+  height:1px!important;
+  padding:0!important;
+  border:0!important;
+  overflow:hidden;
+  opacity:0;
+  pointer-events:none;
+}

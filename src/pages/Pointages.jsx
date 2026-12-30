@@ -2767,6 +2767,16 @@ function FiltersSection({
   const dateLabel = selectedDate
     ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${selectedDate}T00:00:00Z`))
     : ''
+  const datePickerRef = useRef(null)
+  const openDatePicker = () => {
+    const picker = datePickerRef.current
+    if (!picker) return
+    if (typeof picker.showPicker === 'function') {
+      try { picker.showPicker(); return } catch { /* fallback for restricted browsers */ }
+    }
+    picker.focus()
+    picker.click()
+  }
 
   return (
     <div className="pointages-toolbar" style={styles.filtersContainer}>
@@ -2782,18 +2792,27 @@ function FiltersSection({
           <ChevronLeft size={20} />
         </button>
 
-        <label className="pointages-date-input-wrap" style={styles.dateInputWrap}>
-          <Calendar size={16} color="#F59E0B" />
-          <span className="pointages-date-label">{dateLabel}</span>
+        <div className="pointages-date-input-wrap" style={styles.dateInputWrap}>
+          <button
+            type="button"
+            className="pointages-date-picker-trigger"
+            onClick={openDatePicker}
+            aria-label={`Choisir une date${dateLabel ? `, ${dateLabel}` : ''}`}
+            title="Choisir une date"
+          >
+            <Calendar size={16} color="#F59E0B" />
+            <span className="pointages-date-label">{dateLabel}</span>
+          </button>
           <input
+            ref={datePickerRef}
             className="pointages-date-native"
             type="date"
             value={selectedDate}
             onChange={(e) => onUpdateFilter('date', e.target.value)}
-            style={styles.dateInput}
             aria-label="Sélectionner une date"
+            tabIndex={-1}
           />
-        </label>
+        </div>
 
         <button
           className="afro-nav-btn"
