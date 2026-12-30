@@ -3,6 +3,7 @@ import { BookOpen, CircleAlert, FileText, Plus, ShieldCheck } from 'lucide-react
 import { supabase } from '../lib/supabase'
 import { sourcesConventions, suggestionsConventions } from '../lib/referentielConventions'
 import ConventionSimulation from './ConventionSimulation'
+import ConventionExamenProfil from './ConventionExamenProfil'
 import './ConventionProfilEntreprise.css'
 
 const initial = { type: 'catalogue', name: '', model: '', terms: '' }
@@ -14,6 +15,7 @@ const details = {
 
 export default function ConventionProfilEntreprise({ enterpriseId, countryCode, sector, legacyName, canEdit }) {
   const [profile, setProfile] = useState(null)
+  const [profileEnterprise, setProfileEnterprise] = useState(null)
   const [form, setForm] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -27,7 +29,7 @@ export default function ConventionProfilEntreprise({ enterpriseId, countryCode, 
       .then(({ data, error: readError }) => {
         if (!active) return
         if (readError || !Array.isArray(data)) setError('Impossible de charger le profil conventionnel. Vérifiez vos droits.')
-        else setProfile(data[0] || null)
+        else { setProfile(data[0] || null); setProfileEnterprise(enterpriseId) }
         setLoading(false)
       }).catch(() => { if (active) { setError('Impossible de charger le profil conventionnel.'); setLoading(false) } })
     return () => { active = false }
@@ -42,7 +44,7 @@ export default function ConventionProfilEntreprise({ enterpriseId, countryCode, 
     try {
       const { data, error: saveError } = await supabase.from('enterprise_convention_profiles').insert(payload).select('id,country_code,profile_type,convention_name,catalogue_key,model_key,custom_terms,created_at').single()
       if (saveError || !data) throw new Error('Enregistrement non confirmé. Fermez et rouvrez la fiche avant de réessayer.')
-      setProfile(data); setEditing(false); setNotice('Profil enregistré, sans effet sur la paie.')
+      setProfile(data); setProfileEnterprise(enterpriseId); setEditing(false); setNotice('Profil enregistré, sans effet sur la paie.')
     } catch (err) { setError(err.message || 'Enregistrement non confirmé.') }
     finally { setSaving(false) }
   }
@@ -68,6 +70,7 @@ export default function ConventionProfilEntreprise({ enterpriseId, countryCode, 
       {countryCode !== 'BJ' && <p>Aucune suggestion documentée disponible pour ce pays pour le moment ; vous pouvez renseigner une convention ou un profil personnalisé.</p>}
       <p>À vérifier : activité réelle, champ du texte, signatures, éventuelle extension, version et période applicables. Une piste sectorielle ne peut pas encore être sélectionnée depuis le catalogue ; utilisez la saisie libre si nécessaire.</p>
     </aside>
+    {!loading && !error && profile && profileEnterprise === enterpriseId && <ConventionExamenProfil key={`${enterpriseId}:${countryCode}:${profile.id}`} profile={profile} countryCode={countryCode} />}
     {countryCode === 'BJ' && <ConventionSimulation />}
     {legacyName && <p className="cep-legacy">Mention existante dans la fiche employeur : <strong>{legacyName}</strong>. Elle reste inchangée et distincte de ce profil.</p>}
     {editing && <div className="cep-editor"><h4>Quel cadre souhaitez-vous renseigner ?</h4><p>Les sources et conditions d’application restent à vérifier.</p>
