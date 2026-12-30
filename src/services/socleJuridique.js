@@ -32,6 +32,9 @@ import { db } from '../lib/db'
  */
 export function traduireErreur(error) {
   const brut = error?.message || ''
+  if (error?.code === '23505' || /duplicate key value violates unique constraint/i.test(brut)) {
+    return new Error('Une source avec cette clé existe déjà dans ce périmètre. Choisissez une clé distincte pour préserver l’historique.')
+  }
   if (/reserve a un super-administrateur/i.test(brut)) {
     return new Error('Le socle juridique est réservé à un super-administrateur. Votre compte n’a pas ce rôle.')
   }
@@ -259,17 +262,33 @@ export async function ecrireSource({
   pays = null, cle, nature, reference, preuve, luLe,
   url = null, editeur = null, lu = null, ceQuiManque = null,
 }) {
+  const clePropre = typeof cle === 'string' ? cle.trim() : ''
+  const referencePropre = typeof reference === 'string' ? reference.trim() : ''
+  const luPropre = typeof lu === 'string' ? lu.trim() : ''
+  const reservesPropres = typeof ceQuiManque === 'string' ? ceQuiManque.trim() : ''
+  if (!clePropre || !referencePropre) {
+    throw new Error('La clé et la référence exacte de la source sont obligatoires.')
+  }
+  if (!Object.hasOwn(NATURES, nature) || !Object.hasOwn(PREUVES, preuve)) {
+    throw new Error('La nature juridique ou le niveau de lecture est invalide.')
+  }
+  if (preuve !== 'LU' && !reservesPropres) {
+    throw new Error('Pour une source non lue intégralement, indiquez les réserves et les éléments restant à vérifier.')
+  }
+  if (preuve !== 'NON_LU' && (!luLe || !luPropre)) {
+    throw new Error('Pour une source lue, indiquez la date et l’étendue réelle de lecture.')
+  }
   const { data, error } = await db().rpc('encheck_socle_source_ecrire', {
-    p_pays: pays,
-    p_cle: cle,
+    p_pays: nature === 'SUPRANATIONAL' ? null : pays,
+    p_cle: clePropre,
     p_nature: nature,
-    p_reference: reference,
+    p_reference: referencePropre,
     p_preuve: preuve,
-    p_lu_le: luLe,
+    p_lu_le: preuve === 'NON_LU' ? null : luLe,
     p_url: url,
     p_editeur: editeur,
-    p_lu: lu,
-    p_ce_qui_manque: ceQuiManque,
+    p_lu: preuve === 'NON_LU' ? null : luPropre,
+    p_ce_qui_manque: reservesPropres || null,
   })
   if (error) throw traduireErreur(error)
   return data
