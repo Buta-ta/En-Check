@@ -350,6 +350,12 @@ async function ouvrirPanneau(entrepriseId) {
   return hote
 }
 
+async function ouvrirBorne(admin = ADMIN) {
+  await ouvrir(admin)
+  await cliquer(bouton('Gérer les bornes'))
+  return hote
+}
+
 async function ouvrirPoste() {
   await act(async () => {
     racine.render(
@@ -450,6 +456,28 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(hote.querySelectorAll('.cp-stele')).toHaveLength(4)
   })
 
+  it('montre deux produits, chacun avec son image, et ouvre sa fenêtre', async () => {
+    //  Demande du 30/12 : la page liste les produits avec une image d'exemple.
+    //  La borne s'ouvre dans une fenêtre ; le poste bascule sur son onglet.
+    await ouvrir()
+    const produits = [...hote.querySelectorAll('.cp-produit')]
+    expect(produits).toHaveLength(2)
+    expect(produits[0].textContent).toContain('Borne à badge')
+    expect(produits[1].textContent).toContain('Poste de pointage')
+    expect(produits[0].querySelector('img.cp-produit-image').getAttribute('src')).toBe('/images/produit-borne-badge.png')
+    expect(produits[1].querySelector('img.cp-produit-image').getAttribute('src')).toBe('/images/produit-poste-pointage.png')
+
+    await cliquer(bouton('Gérer les bornes'))
+    expect(hote.querySelector('#cp-fenetre-borne')).not.toBeNull()
+    expect(hote.querySelector('.cp-fenetre-image').getAttribute('src')).toBe('/images/produit-borne-badge.png')
+
+    await cliquer(hote.querySelector('.cp-fenetre .cp-fermer'))
+    expect(hote.querySelector('#cp-fenetre-borne')).toBeNull()
+
+    await cliquer(bouton('Gérer le poste'))
+    expect(hote.querySelector('#cp-vue-poste')).not.toBeNull()
+  })
+
   it('l’onglet Pointeuses porte la supervision des bornes, ouverte au gérant', async () => {
     //  Le brief de l'app de pointage : une ligne par tablette. Le panneau vit
     //  dans l'onglet que le gérant voit déjà — pas dans un écran super-admin.
@@ -467,8 +495,8 @@ describe('1. une seule page pour les deux écrans', () => {
     }
     //  Il est rendu dans la vue Pointeuses, avant la note de bas de vue.
     const vuePointeuses = PAGE.slice(
-      PAGE.indexOf("vue === 'pointeuses'"),
-      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     expect(vuePointeuses).toContain('<BornesSupervision')
   })
@@ -498,8 +526,8 @@ describe('1. une seule page pour les deux écrans', () => {
     //  ⚠️ Il est rendu APRÈS la supervision : la lecture d'abord, les gestes
     //  ensuite. Un patron qui ouvre l'onglet voit l'état avant les boutons.
     const vue = PAGE.slice(
-      PAGE.indexOf("vue === 'pointeuses'"),
-      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     expect(vue.indexOf('<BornesSupervision')).toBeLessThan(vue.indexOf('<AdminBornes'))
   })
@@ -509,8 +537,8 @@ describe('1. une seule page pour les deux écrans', () => {
     //  super-admin + MFA. Afficher ces boutons à un gérant lui donnerait
     //  quatre gestes qui échouent tous — une promesse qu'on ne tient pas.
     const vue = PAGE.slice(
-      PAGE.indexOf("vue === 'pointeuses'"),
-      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     const bloc = vue.slice(vue.indexOf('<AdminBornes') - 260, vue.indexOf('<AdminBornes'))
     expect(bloc).toContain('estSuperAdmin &&')
@@ -763,7 +791,7 @@ describe('3. les contrats du registre', () => {
 
 describe('4. les gestes du registre', () => {
   it('compte les machines réelles et les montre', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     const chiffres = [...hote.querySelectorAll('.cp-stele-nombre')].map((n) => n.textContent)
     expect(chiffres).toEqual(['1', '1', '1', '1'])
     expect(hote.textContent).toContain('Pointeuse entrée dépôt')
@@ -772,7 +800,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('enregistre une pointeuse et affiche sa clé', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(bouton('Enregistrer une pointeuse'))
     await ecrire(hote.querySelector('.cp-fenetre input'), 'AANF987654321')
     await ecrire(hote.querySelectorAll('.cp-fenetre input')[1], 'Pointeuse atelier')
@@ -789,7 +817,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('refuse un numéro de série vide, sans appeler le serveur', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(bouton('Enregistrer une pointeuse'))
     await cliquer(bouton('Enregistrer et afficher la clé'))
 
@@ -798,7 +826,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('met une machine en pause, puis la réactive', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(lienDans(carteMachine('Pointeuse entrée dépôt'), 'Mettre en pause'))
 
     expect(dernier('update', 'adms_devices').payload.is_active).toBe(false)
@@ -810,7 +838,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('supprime une machine après confirmation, et seulement alors', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(lienDans(carteMachine('Pointeuse entrée dépôt'), 'Supprimer'))
     expect(faux.journal.some((e) => e.action === 'delete')).toBe(false)
 
@@ -820,7 +848,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('propose la pause plutôt que la suppression destructive', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(lienDans(carteMachine('Pointeuse entrée dépôt'), 'Supprimer'))
     await cliquer(bouton('Mettre en pause plutôt'))
 
@@ -829,7 +857,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('montre le journal et signale les numéros non attribués', async () => {
-    await ouvrir()
+    await ouvrirBorne()
     await cliquer(onglet('Journal des envois'))
 
     const lignes = hote.querySelectorAll('.cp-tableau tbody tr')
@@ -841,7 +869,7 @@ describe('4. les gestes du registre', () => {
   })
 
   it('dit les chiffres et les états en français, sans nom technique', async () => {
-    await ouvrir(SUPER)
+    await ouvrirBorne(SUPER)
     await cliquer(onglet('Poste de pointage'))
     const texte = hote.textContent
     expect(texte).not.toMatch(/pagne|teint|métier à perles|collier de perles|atelier/i)
@@ -1003,7 +1031,7 @@ describe('7. les règles de dessin', () => {
 
   it('rend le rail partagé et pilote les données depuis le choix du rail', async () => {
     faux.tables.adms_devices.push(machine({ id: 'dev-2', enterprise_id: 'ent-2', label: 'Machine Adjovi', serial_number: 'AUTRE-001' }))
-    await ouvrir(SUPER)
+    await ouvrirBorne(SUPER)
     expect(hote.querySelector('.coque-admin > .sb > .sb-rail')).not.toBeNull()
     expect(hote.querySelector('.coque-admin > .coque-admin-page > .cp-page')).not.toBeNull()
     expect(hote.querySelector('.cp-theme')).toBeNull()
@@ -1037,7 +1065,7 @@ describe('7. les règles de dessin', () => {
 
   it('ne laisse pas une réponse tardive remettre les données de l’entreprise quittée', async () => {
     faux.tables.adms_devices.push(machine({ id: 'dev-2', enterprise_id: 'ent-2', label: 'Machine Adjovi' }))
-    await ouvrir(SUPER)
+    await ouvrirBorne(SUPER)
     let relacher
     faux.delaiRegistre = new Promise(resolve => { relacher = resolve })
     await cliquer(bouton('Actualiser'))
@@ -1066,7 +1094,7 @@ describe('7. les règles de dessin', () => {
   })
 
   it('efface la clé affichée quand on change d’entreprise', async () => {
-    await ouvrir(SUPER)
+    await ouvrirBorne(SUPER)
     await cliquer(bouton('Enregistrer une pointeuse'))
     await ecrire(hote.querySelector('input[placeholder="AANF123456789"]'), 'NOUVEAU001')
     await cliquer(bouton('Enregistrer et afficher la clé'))

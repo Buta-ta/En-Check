@@ -220,6 +220,7 @@ export default function ConfigurationPointeuse() {
   const [vue, setVue] = useState(() => VUES.some((item) => item.cle === vueInitiale) ? vueInitiale : 'pointeuses')
 
   const [showAjout, setShowAjout] = useState(false)
+  const [showBorne, setShowBorne] = useState(false)
   const [form, setForm] = useState({ serial: '', label: '' })
   const [enregistrement, setEnregistrement] = useState(false)
   const [secretCree, setSecretCree] = useState(null)
@@ -1113,151 +1114,43 @@ export default function ConfigurationPointeuse() {
             role="tabpanel"
             aria-labelledby="cp-onglet-pointeuses"
           >
-            <div className="cp-folio">
-              <p className="cp-marque"><strong>En-Check</strong> · Configuration pointeuse</p>
-              <p className="cp-folio-droite">Les machines à badge</p>
+            <div className="cp-produits">
+              <article className="cp-produit">
+                <img className="cp-produit-image" src="/images/produit-borne-badge.png" alt="" />
+                <div className="cp-produit-corps">
+                  <h3 className="cp-produit-titre">Borne à badge</h3>
+                  <p className="cp-produit-texte">Les employés pointent leur arrivée et leur départ sur la borne.</p>
+                  <p className="cp-produit-chiffre">
+                    <strong>{stats.machines}</strong> enregistrée{stats.machines > 1 ? 's' : ''}
+                    {' · '}<strong>{stats.enLigne}</strong> en ligne
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="cp-bouton"
+                  onClick={() => setShowBorne(true)}
+                  disabled={!selectedEntId}
+                >
+                  Gérer les bornes
+                </button>
+              </article>
+
+              <article className="cp-produit">
+                <img className="cp-produit-image" src="/images/produit-poste-pointage.png" alt="" />
+                <div className="cp-produit-corps">
+                  <h3 className="cp-produit-titre">Poste de pointage</h3>
+                  <p className="cp-produit-texte">Une tablette à l’entrée, pour pointer sans borne.</p>
+                  <p className="cp-produit-chiffre">{poste ? 'Installé' : 'Non installé'}</p>
+                </div>
+                <button
+                  type="button"
+                  className="cp-bouton-creux"
+                  onClick={() => setVue('poste')}
+                >
+                  Gérer le poste
+                </button>
+              </article>
             </div>
-
-            <header className="cp-vue-tete">
-              <div>
-                <p className="cp-eyebrow">Les machines du réseau</p>
-                <h2 className="cp-titre-vue">Pointeuses<span>.</span></h2>
-              </div>
-              <dl className="cp-colophon">
-                <div className="cp-chiffre">
-                  <dd className="cp-chiffre-valeur">{stats.machines}</dd>
-                  <dt className="cp-chiffre-libelle">Machines</dt>
-                </div>
-                <div className="cp-chiffre" data-ton="ok">
-                  <dd className="cp-chiffre-valeur">{stats.enLigne}</dd>
-                  <dt className="cp-chiffre-libelle">En ligne</dt>
-                </div>
-                <div className="cp-chiffre" data-ton={stats.enPause > 0 ? 'attente' : undefined}>
-                  <dd className="cp-chiffre-valeur">{stats.enPause}</dd>
-                  <dt className="cp-chiffre-libelle">En pause</dt>
-                </div>
-              </dl>
-            </header>
-
-            <div className="cp-actions">
-              <button
-                type="button"
-                className="cp-bouton"
-                onClick={() => { setAvis(null); setShowAjout(true) }}
-                disabled={!selectedEntId}
-              >
-                <Plus size={14} aria-hidden="true" />
-                Enregistrer une pointeuse
-              </button>
-              <button
-                type="button"
-                className="cp-bouton-creux"
-                onClick={() => telechargerAppareilsJson()}
-                disabled={appareils.length === 0}
-              >
-                <Download size={14} aria-hidden="true" />
-                Télécharger appareils.json
-              </button>
-              <span className="cp-actions-note">
-                {stats.pointages > 0
-                  ? `${stats.pointages.toLocaleString('fr-FR')} pointages reçus par ces machines`
-                  : 'Aucun pointage reçu pour l’instant'}
-              </span>
-            </div>
-
-            {secretCree && (
-              <div className="cp-secret" role="status">
-                <div className="cp-secret-tete">
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                  <div>
-                    <p className="cp-secret-titre">
-                      {secretCree.dejaPresente
-                        ? `« ${secretCree.label || secretCree.serial} » était déjà enregistrée : voici sa clé d’accès`
-                        : `« ${secretCree.label || secretCree.serial} » est enregistrée`}
-                    </p>
-                    <p className="cp-secret-texte">
-                      {secretCree.dejaPresente
-                        ? 'Rien n’a été modifié : c’est la même clé qu’à la première installation. La régénérer déconnecterait la machine en service.'
-                        : 'Voici sa clé d’accès. Copiez-la maintenant, ou téléchargez appareils.json : elle y figure.'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="cp-fermer"
-                    onClick={() => setSecretCree(null)}
-                    aria-label="Masquer la clé d’accès"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-
-                <div className="cp-secret-cle">
-                  <code>{secretCree.secret}</code>
-                  <button
-                    type="button"
-                    className="cp-bouton-creux"
-                    onClick={() => copier(secretCree.secret, 'nouveau')}
-                  >
-                    {copie === 'nouveau' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-                    {copie === 'nouveau' ? 'Copié' : 'Copier'}
-                  </button>
-                </div>
-
-                <div className="cp-secret-gestes">
-                  <button
-                    type="button"
-                    className="cp-bouton-creux"
-                    onClick={() => copier(blocJson({
-                      serial_number: secretCree.serial,
-                      secret: secretCree.secret,
-                      label: secretCree.label,
-                    }), 'bloc-nouveau')}
-                  >
-                    <FileJson size={13} aria-hidden="true" />
-                    {copie === 'bloc-nouveau' ? 'Bloc copié' : 'Copier le bloc JSON'}
-                  </button>
-                  <button
-                    type="button"
-                    className="cp-bouton-creux"
-                    onClick={() => telechargerAppareilsJson()}
-                  >
-                    <Download size={13} aria-hidden="true" />
-                    Télécharger appareils.json
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {vuRegistre}
-
-            {/*  ═══ LES BORNES DE POINTAGE — LA SUPERVISION ═══
-                Le brief de l'app de pointage (le serveur est prêt) : une ligne
-                par tablette, son état, sa fraîcheur. Ce panneau LIT seulement ;
-                la gestion du parc reste à l'écran super-admin, sous double
-                authentification. */}
-            <BornesSupervision
-              enterpriseId={selectedEntId}
-              enterpriseNom={admin?.selectedEnterprise?.name || ''}
-            />
-
-            {/*  ═══ LES BORNES DE POINTAGE — LA GESTION DU PARC ═══
-                Ce panneau vivait dans la page « Administrateurs ». Il rejoint
-                la supervision : les deux technologies de pointage — les
-                pointeuses ADMS du tableau ci-dessus, et les bornes natives
-                d'En-Check — se lisent enfin au même endroit.
-                ⚠️ Il reste RÉSERVÉ AU SUPER-ADMIN, et pas par goût du secret :
-                ses quatre gestes (créer, révoquer, renouveler le secret,
-                supprimer) appellent `encheck_borne_admin_guard`, qui exige
-                super-admin + MFA côté serveur. L'afficher à un gérant lui
-                donnerait quatre boutons qui échouent tous. */}
-            {estSuperAdmin && (
-              <AdminBornes enterprises={entreprises} />
-            )}
-
-            <p className="cp-note">
-              Une machine en pause garde sa clé : elle reprend dès sa réactivation. La supprimer détruit
-              sa clé et l’oblige à être enregistrée de nouveau — les pointages déjà reçus, eux, restent.
-            </p>
           </section>
         )}
 
@@ -1487,6 +1380,137 @@ export default function ConfigurationPointeuse() {
         )}
 
       </main>
+
+      {/* ── la borne : registre, supervision, gestion — dans une fenêtre ── */}
+      {showBorne && (
+        <Fenetre
+          eyebrow="Borne à badge"
+          titre="Les bornes de pointage"
+          labelledBy="cp-fenetre-borne"
+          onClose={() => setShowBorne(false)}
+        >
+          <img className="cp-fenetre-image" src="/images/produit-borne-badge.png" alt="" />
+            <div className="cp-actions">
+              <button
+                type="button"
+                className="cp-bouton"
+                onClick={() => { setAvis(null); setShowAjout(true) }}
+                disabled={!selectedEntId}
+              >
+                <Plus size={14} aria-hidden="true" />
+                Enregistrer une pointeuse
+              </button>
+              <button
+                type="button"
+                className="cp-bouton-creux"
+                onClick={() => telechargerAppareilsJson()}
+                disabled={appareils.length === 0}
+              >
+                <Download size={14} aria-hidden="true" />
+                Télécharger appareils.json
+              </button>
+              <span className="cp-actions-note">
+                {stats.pointages > 0
+                  ? `${stats.pointages.toLocaleString('fr-FR')} pointages reçus par ces machines`
+                  : 'Aucun pointage reçu pour l’instant'}
+              </span>
+            </div>
+
+            {secretCree && (
+              <div className="cp-secret" role="status">
+                <div className="cp-secret-tete">
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <div>
+                    <p className="cp-secret-titre">
+                      {secretCree.dejaPresente
+                        ? `« ${secretCree.label || secretCree.serial} » était déjà enregistrée : voici sa clé d’accès`
+                        : `« ${secretCree.label || secretCree.serial} » est enregistrée`}
+                    </p>
+                    <p className="cp-secret-texte">
+                      {secretCree.dejaPresente
+                        ? 'Rien n’a été modifié : c’est la même clé qu’à la première installation. La régénérer déconnecterait la machine en service.'
+                        : 'Voici sa clé d’accès. Copiez-la maintenant, ou téléchargez appareils.json : elle y figure.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="cp-fermer"
+                    onClick={() => setSecretCree(null)}
+                    aria-label="Masquer la clé d’accès"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+
+                <div className="cp-secret-cle">
+                  <code>{secretCree.secret}</code>
+                  <button
+                    type="button"
+                    className="cp-bouton-creux"
+                    onClick={() => copier(secretCree.secret, 'nouveau')}
+                  >
+                    {copie === 'nouveau' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                    {copie === 'nouveau' ? 'Copié' : 'Copier'}
+                  </button>
+                </div>
+
+                <div className="cp-secret-gestes">
+                  <button
+                    type="button"
+                    className="cp-bouton-creux"
+                    onClick={() => copier(blocJson({
+                      serial_number: secretCree.serial,
+                      secret: secretCree.secret,
+                      label: secretCree.label,
+                    }), 'bloc-nouveau')}
+                  >
+                    <FileJson size={13} aria-hidden="true" />
+                    {copie === 'bloc-nouveau' ? 'Bloc copié' : 'Copier le bloc JSON'}
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-bouton-creux"
+                    onClick={() => telechargerAppareilsJson()}
+                  >
+                    <Download size={13} aria-hidden="true" />
+                    Télécharger appareils.json
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {vuRegistre}
+
+            {/*  ═══ LES BORNES DE POINTAGE — LA SUPERVISION ═══
+                Le brief de l'app de pointage (le serveur est prêt) : une ligne
+                par tablette, son état, sa fraîcheur. Ce panneau LIT seulement ;
+                la gestion du parc reste à l'écran super-admin, sous double
+                authentification. */}
+            <BornesSupervision
+              enterpriseId={selectedEntId}
+              enterpriseNom={admin?.selectedEnterprise?.name || ''}
+            />
+
+            {/*  ═══ LES BORNES DE POINTAGE — LA GESTION DU PARC ═══
+                Ce panneau vivait dans la page « Administrateurs ». Il rejoint
+                la supervision : les deux technologies de pointage — les
+                pointeuses ADMS du tableau ci-dessus, et les bornes natives
+                d'En-Check — se lisent enfin au même endroit.
+                ⚠️ Il reste RÉSERVÉ AU SUPER-ADMIN, et pas par goût du secret :
+                ses quatre gestes (créer, révoquer, renouveler le secret,
+                supprimer) appellent `encheck_borne_admin_guard`, qui exige
+                super-admin + MFA côté serveur. L'afficher à un gérant lui
+                donnerait quatre boutons qui échouent tous. */}
+            {estSuperAdmin && (
+              <AdminBornes enterprises={entreprises} />
+            )}
+
+            <p className="cp-note">
+              Une machine en pause garde sa clé : elle reprend dès sa réactivation. La supprimer détruit
+              sa clé et l’oblige à être enregistrée de nouveau — les pointages déjà reçus, eux, restent.
+            </p>
+        </Fenetre>
+      )}
 
       {/* ── enregistrer une pointeuse ── */}
       {showAjout && (
