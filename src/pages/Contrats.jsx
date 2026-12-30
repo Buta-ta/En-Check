@@ -403,6 +403,8 @@ export default function Contrats() {
           <SidebarUnique
             admin={adminLocal || {}}
             sections={sectionsNavAdmin({ admin: adminLocal || {}, moduleActif: () => true })}
+            entreprises={entreprise ? [entreprise] : []}
+            entrepriseActive={entreprise}
           />
         }
       >
@@ -443,7 +445,16 @@ export default function Contrats() {
   })
 
   return (
-    <CoqueAdmin sidebar={<SidebarUnique admin={adminLocal || {}} sections={sections} />}>
+    <CoqueAdmin
+      sidebar={(
+        <SidebarUnique
+          admin={adminLocal || {}}
+          sections={sections}
+          entreprises={entreprise ? [entreprise] : []}
+          entrepriseActive={entreprise}
+        />
+      )}
+    >
       <main className="contrats-page">
         <div className="contrats-feuille">
           {/* bande de colle en haut à gauche */}
