@@ -366,6 +366,25 @@ export default function SocleJuridique() {
                         ) : (
                           <span className="socle-absence">aucune source enregistrée</span>
                         )}
+                        {ligne.sourcesRegle?.length > 0 && (
+                          <ul className="socle-sources-regle" aria-label="Sources rattachées à cette règle">
+                            {ligne.sourcesRegle.map((lien, index) => (
+                              <li key={`${lien.sourceKey || 'source'}-${index}`}>
+                                <strong>{lien.sourceKey || 'source sans clé'}</strong>
+                                {lien.article && <span>, {lien.article}</span>}
+                                <span> — {lien.role}</span>
+                                {lien.preuve && <span> · preuve {lien.preuve}</span>}
+                                {lien.preuveSupport && <span> · {lien.preuveSupport.replaceAll('_', ' ')}</span>}
+                                {lien.support && (
+                                  <a href={lien.support} target="_blank" rel="noreferrer"> support consulté</a>
+                                )}
+                                {ligne.applicabilite && ligne.applicabilite !== 'non_renseignee' && (
+                                  <span> · applicabilité {ligne.applicabilite.replaceAll('_', ' ')}</span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </td>
                       <td>
                         <span className="socle-tampon" data-etat={ligne.etat}>{LIBELLE_ETAT[ligne.etat]}</span>
