@@ -2395,9 +2395,9 @@
   flex: 0 0 auto;
   border: 2.5px solid var(--charte-encre);
   border-radius: 12px;
-  background: var(--charte-encre);
-  color: var(--cp-ocre);
-  box-shadow: 3px 3px 0 0 var(--cp-ocre);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: 3px 3px 0 0 var(--charte-aplat);
 }
 .cp-etat {
   display: inline-flex;
@@ -2419,7 +2419,7 @@
   height: 36px;
   border: 2px solid var(--charte-encre);
   border-radius: 10px;
-  background: var(--cp-coton-doux);
+  background: var(--charte-surface);
   position: relative;
 }
 .cp-etat-voyants {
