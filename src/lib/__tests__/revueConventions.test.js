@@ -13,6 +13,11 @@ describe('filtre local des revues de conventions', () => {
     expect(filtrerConventionsRevue(rows, 'toutes', '2025-12-31')).toEqual(rows)
     expect(rows).toHaveLength(4)
   })
+  it('isole les dépôts non confirmés sans exclure ceux à examiner', () => {
+    const pieces = [{ id: 1, completed_at: '2025-01-01' }, { id: 2, completed_at: null, review_on: '2025-01-01' }]
+    expect(filtrerConventionsRevue(pieces, 'incompletes').map((row) => row.id)).toEqual([2])
+    expect(filtrerConventionsRevue(pieces, 'echues', '2025-12-31').map((row) => row.id)).toEqual([2])
+  })
   it('ne transforme pas une date manquante ou invalide en échéance', () => {
     expect(revueConventionEchue({}, '2025-12-31')).toBe(false)
     expect(revueConventionEchue({ review_on: 'inconnue' }, '2025-12-31')).toBe(false)

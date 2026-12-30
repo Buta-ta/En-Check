@@ -46,16 +46,31 @@ export async function reprendreConvention({ document, file, adminId }) {
   validerFichierRh(file)
   if (!document?.id || document.uploaded_by !== adminId || document.file_name !== file.name || document.mime_type !== file.type || Number(document.size_bytes) !== file.size) throw new Error('Seul le déposant peut reprendre avec un fichier de même nom, format et taille. Vérifiez que c’est le fichier initial.')
   const client = db()
-  const prior = await client.from('enterprise_convention_document_completions').select('document_id').eq('document_id', document.id).maybeSingle()
+  let prior
+  try {
+    prior = await client.from('enterprise_convention_document_completions').select('document_id').eq('document_id', document.id).maybeSingle()
+  } catch {
+    throw new Error('Impossible de vérifier l’état du dépôt. Actualisez avant de réessayer.')
+  }
   if (prior.error) throw new Error('Impossible de vérifier l’état du dépôt. Actualisez avant de réessayer.')
   if (prior.data) return { complete: true }
   // Si la réponse de dépôt est perdue ou si un autre onglet a déjà envoyé le
   // même objet, la finalisation côté serveur vérifie son existence. Aucun upsert.
   await client.storage.from(HR_DOCUMENT_BUCKET).upload(document.file_path, file, { contentType: file.type, cacheControl: '300', upsert: false }).catch(() => null)
-  const completion = await client.from('enterprise_convention_document_completions').insert({ document_id: document.id })
-  if (!completion.error) return { complete: true }
-  const verification = await client.from('enterprise_convention_document_completions').select('document_id').eq('document_id', document.id).maybeSingle()
-  if (!verification.error && verification.data) return { complete: true }
+  // Une réponse de finalisation perdue est ambiguë : relire avant toute reprise.
+  let completion
+  try {
+    completion = await client.from('enterprise_convention_document_completions').insert({ document_id: document.id })
+  } catch {
+    completion = null
+  }
+  if (completion && !completion.error) return { complete: true }
+  try {
+    const verification = await client.from('enterprise_convention_document_completions').select('document_id').eq('document_id', document.id).maybeSingle()
+    if (!verification.error && verification.data) return { complete: true }
+  } catch {
+    // L'absence de réponse ne prouve pas l'échec de finalisation.
+  }
   return { complete: false, message: 'Dépôt non confirmé. La réservation est conservée ; actualisez puis reprenez avec le fichier initial.' }
 }
 
