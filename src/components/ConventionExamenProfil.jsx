@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { examinerProfilConvention } from '../lib/conventionsSimulation'
 import ConventionComparaisonHypotheses from './ConventionComparaisonHypotheses'
+import ConventionSituationHeures from './ConventionSituationHeures'
 
 const contextes = [['heures_supplementaires', 'Heures supplémentaires'], ['classification', 'Classification'], ['minima', 'Minima'], ['primes', 'Primes'], ['conges', 'Congés'], ['autre', 'Autre contexte']]
 
@@ -32,6 +33,7 @@ export default function ConventionExamenProfil({ profile, countryCode }) {
       {resultat.repere.source?.referenceComplementaire && <p><a href={resultat.repere.source.referenceComplementaire.url} target="_blank" rel="noreferrer">{resultat.repere.source.referenceComplementaire.titre} ↗</a> · {resultat.repere.source.referenceComplementaire.limites}</p>}
       </>}
       <p>Fiche pays non raccordée : les règles pays et leur articulation avec les dispositions déclarées restent à vérifier. Cet examen documentaire ne produit aucune décision juridique.</p>
+      {contexte === 'heures_supplementaires' && <ConventionSituationHeures />}
       <ConventionComparaisonHypotheses />
     </div>}
   </details>
