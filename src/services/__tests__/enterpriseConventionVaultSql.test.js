@@ -107,4 +107,27 @@ describe('réservation et finalisation du coffre entreprise', () => {
     expect((await db.query('select name from storage.objects where name=$1',[object])).rows).toHaveLength(0)
   })
 
+  it('journalise une date de revue sans autoriser la suppression ni les écritures hors droits', async () => {
+    await identity(admin,a)
+    await db.query('insert into public.enterprise_convention_review_dates(document_id,review_on) values ($1,$2)',[doc,'2028-01-01'])
+    await db.query('select public.encheck_set_convention_review($1,$2)',[doc,'2029-01-01'])
+    let events = (await db.query('select review_on,recorded_by from public.enterprise_convention_review_events order by id')).rows
+    expect(events).toHaveLength(2)
+    expect(events[1].recorded_by).toBe(admin)
+    await expect(db.query('update public.enterprise_convention_review_dates set updated_by=$1',[other])).rejects.toThrow()
+    await expect(db.query('delete from public.enterprise_convention_review_dates')).rejects.toThrow()
+    await expect(db.query('delete from public.enterprise_convention_review_events')).rejects.toThrow()
+    await identity(admin,a,'read')
+    expect((await db.query('select * from public.enterprise_convention_review_dates')).rows).toHaveLength(1)
+    expect((await db.query("update public.enterprise_convention_review_dates set review_on='2030-01-01' returning *")).rows).toHaveLength(0)
+    await identity(admin,b,'allow')
+    expect((await db.query('select * from public.enterprise_convention_review_dates')).rows).toHaveLength(0)
+    await expect(db.query(`insert into public.enterprise_convention_review_dates(document_id,review_on) values ($1,'2030-01-01') on conflict(document_id) do update set review_on=excluded.review_on`,[doc])).rejects.toThrow()
+    await identity(admin,a); await db.exec(`set app.mfa='no'`)
+    expect((await db.query('select * from public.enterprise_convention_review_dates')).rows).toHaveLength(0)
+    await identity(admin,a)
+    events = (await db.query('select * from public.enterprise_convention_review_events')).rows
+    expect(events).toHaveLength(2)
+  })
+
 })

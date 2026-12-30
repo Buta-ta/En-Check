@@ -39,6 +39,71 @@ create policy company_convention_insert on public.enterprise_convention_document
 create policy company_convention_completion_read on public.enterprise_convention_document_completions for select to authenticated using (
  exists (select 1 from public.enterprise_convention_documents d where d.id = document_id));
 
+-- Une échéance de revue ne déclenche aucune suppression. Les changements sont
+-- journalisés ; la date est une décision d'entreprise, pas une durée légale.
+create table public.enterprise_convention_review_dates (
+ document_id uuid primary key references public.enterprise_convention_documents(id),
+ review_on date,
+ updated_at timestamptz not null default now(),
+ updated_by uuid not null default public.current_admin_id()
+);
+create table public.enterprise_convention_review_events (
+ id bigint generated always as identity primary key,
+ document_id uuid not null references public.enterprise_convention_documents(id),
+ review_on date,
+ recorded_at timestamptz not null default now(),
+ recorded_by uuid not null
+);
+alter table public.enterprise_convention_review_dates enable row level security;
+alter table public.enterprise_convention_review_events enable row level security;
+revoke all on public.enterprise_convention_review_dates, public.enterprise_convention_review_events from public, anon, authenticated;
+grant select on public.enterprise_convention_review_dates, public.enterprise_convention_review_events to authenticated;
+grant insert (document_id, review_on) on public.enterprise_convention_review_dates to authenticated;
+grant update (review_on) on public.enterprise_convention_review_dates to authenticated;
+create policy convention_review_mfa on public.enterprise_convention_review_dates as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
+create policy convention_review_events_mfa on public.enterprise_convention_review_events as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
+create policy convention_review_read on public.enterprise_convention_review_dates for select to authenticated using (
+ exists (select 1 from public.enterprise_convention_documents d where d.id=document_id));
+create policy convention_review_events_read on public.enterprise_convention_review_events for select to authenticated using (
+ exists (select 1 from public.enterprise_convention_documents d where d.id=document_id));
+create policy convention_review_insert on public.enterprise_convention_review_dates for insert to authenticated with check (
+ exists (select 1 from public.enterprise_convention_documents d where d.id=document_id and
+   (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','update',d.enterprise_id))));
+create policy convention_review_update on public.enterprise_convention_review_dates for update to authenticated using (
+ exists (select 1 from public.enterprise_convention_documents d where d.id=document_id and
+   (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','update',d.enterprise_id))))
+ with check (exists (select 1 from public.enterprise_convention_documents d where d.id=document_id and
+   (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','update',d.enterprise_id))));
+create function public.encheck_convention_review_stamp() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+begin
+ new.updated_by := public.current_admin_id();
+ if new.updated_by is null then raise exception 'Session administrateur requise' using errcode='42501'; end if;
+ new.updated_at := clock_timestamp();
+ return new;
+end $$;
+create function public.encheck_convention_review_audit() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+begin
+ insert into public.enterprise_convention_review_events(document_id,review_on,recorded_at,recorded_by)
+ values(new.document_id,new.review_on,new.updated_at,new.updated_by);
+ return null;
+end $$;
+revoke all on function public.encheck_convention_review_stamp(), public.encheck_convention_review_audit() from public, anon, authenticated;
+create trigger convention_review_stamp before insert or update on public.enterprise_convention_review_dates
+ for each row execute function public.encheck_convention_review_stamp();
+create trigger convention_review_audit after insert or update on public.enterprise_convention_review_dates
+ for each row execute function public.encheck_convention_review_audit();
+
+-- L'upsert REST générique peut tenter de modifier aussi la clé. Cette fonction
+-- invoker ne modifie que la date et reste soumise aux privilèges et à RLS.
+create function public.encheck_set_convention_review(p_document_id uuid, p_review_on date)
+returns void language sql set search_path=pg_catalog,public as $$
+ insert into public.enterprise_convention_review_dates(document_id,review_on)
+ values(p_document_id,p_review_on)
+ on conflict(document_id) do update set review_on=excluded.review_on;
+$$;
+revoke all on function public.encheck_set_convention_review(uuid,date) from public, anon;
+grant execute on function public.encheck_set_convention_review(uuid,date) to authenticated;
+
 -- Le contrôle SECURITY DEFINER vérifie l'identité et le périmètre malgré RLS.
 create function public.encheck_company_convention_object_allowed(p_name text, p_action text)
 returns boolean language plpgsql stable security definer set search_path = pg_catalog, public as $$

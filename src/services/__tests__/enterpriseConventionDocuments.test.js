@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mock = vi.hoisted(() => ({ client: null }))
 vi.mock('../../lib/db', () => ({ db: () => mock.client }))
-import { listerConventionsEntreprise, reprendreConvention } from '../enterpriseConventionDocuments'
+import { definirRevueConvention, listerConventionsEntreprise, reprendreConvention } from '../enterpriseConventionDocuments'
 const file = { name: 'accord.pdf', type: 'application/pdf', size: 15 }
 const document = { id: 'doc', uploaded_by: 'admin', file_name: file.name, mime_type: file.type, size_bytes: file.size, file_path: 'chemin' }
 let completion, upload, remove
@@ -60,4 +60,14 @@ describe('liste des pièces', () => {
     mock.client.from = () => ({ select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: null, error: null }) }) }) }) })
     await expect(listerConventionsEntreprise('ent')).rejects.toThrow('Impossible de charger')
   })
+})
+
+it('enregistre explicitement la date de revue ou son effacement sans supprimer de fichier', async () => {
+  const rpc = vi.fn(async () => ({ error: null }))
+  mock.client.rpc = rpc
+  await definirRevueConvention('doc', '2028-01-31')
+  expect(rpc).toHaveBeenCalledWith('encheck_set_convention_review', { p_document_id: 'doc', p_review_on: '2028-01-31' })
+  await definirRevueConvention('doc', '')
+  expect(rpc).toHaveBeenLastCalledWith('encheck_set_convention_review', { p_document_id: 'doc', p_review_on: null })
+  await expect(definirRevueConvention('doc', 'incorrect')).rejects.toThrow('invalide')
 })
