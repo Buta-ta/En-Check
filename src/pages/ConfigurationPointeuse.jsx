@@ -153,7 +153,7 @@ function Chargement({ texte = 'Chargement du registre…', note = 'Les machines 
   )
 }
 
-function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit = false }) {
+function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit = false, large = false }) {
   return (
     <div
       className="cp-voile"
@@ -162,7 +162,7 @@ function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit =
       }}
     >
       <div
-        className={`cp-fenetre${etroit ? ' cp-fenetre--etroit' : ''}`}
+        className={`cp-fenetre${etroit ? ' cp-fenetre--etroit' : ''}${large ? ' cp-fenetre--large' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
@@ -213,6 +213,7 @@ export default function ConfigurationPointeuse() {
   const [showAjout, setShowAjout] = useState(false)
   const [showBorne, setShowBorne] = useState(false)
   const [showJournal, setShowJournal] = useState(false)
+  const [showSupervision, setShowSupervision] = useState(false)
   const [showPoste, setShowPoste] = useState(vueInitiale === 'poste')
   const [form, setForm] = useState({ serial: '', label: '' })
   const [enregistrement, setEnregistrement] = useState(false)
@@ -1031,6 +1032,14 @@ export default function ConfigurationPointeuse() {
                   >
                     Journal des envois
                   </button>
+                  <button
+                    type="button"
+                    className="cp-bouton-creux"
+                    onClick={() => setShowSupervision(true)}
+                    disabled={!selectedEntId}
+                  >
+                    Supervision des bornes
+                  </button>
                 </div>
               </article>
 
@@ -1053,6 +1062,22 @@ export default function ConfigurationPointeuse() {
           </section>
 
       </main>
+
+      {/* ── la supervision des bornes — lecture seule, dans une fenêtre ── */}
+      {showSupervision && (
+        <Fenetre
+          eyebrow="Le parc de bornes"
+          titre="Supervision"
+          labelledBy="cp-fenetre-supervision"
+          large
+          onClose={() => setShowSupervision(false)}
+        >
+          <BornesSupervision
+            enterpriseId={selectedEntId}
+            enterpriseNom={admin?.selectedEnterprise?.name || ''}
+          />
+        </Fenetre>
+      )}
 
       {/* ── la borne : registre, supervision, gestion — dans une fenêtre ── */}
       {showBorne && (
@@ -1153,17 +1178,6 @@ export default function ConfigurationPointeuse() {
             )}
 
             {vuRegistre}
-
-            {/*  ═══ LES BORNES DE POINTAGE — LA SUPERVISION ═══
-                Le brief de l'app de pointage (le serveur est prêt) : une ligne
-                par tablette, son état, sa fraîcheur. Ce panneau LIT seulement ;
-                la gestion du parc reste à l'écran super-admin, sous double
-                authentification. */}
-            <BornesSupervision
-              enterpriseId={selectedEntId}
-              enterpriseNom={admin?.selectedEnterprise?.name || ''}
-            />
-
             {/*  ═══ LES BORNES DE POINTAGE — LA GESTION DU PARC ═══
                 Ce panneau vivait dans la page « Administrateurs ». Il rejoint
                 la supervision : les deux technologies de pointage — les
