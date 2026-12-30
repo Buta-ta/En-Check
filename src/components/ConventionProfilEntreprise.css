@@ -38,3 +38,7 @@
 .cep-success { color: #287249; }
 .cep :is(button, input, select, textarea, a):focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 3px; }
 @media (max-width: 650px) { .cep { padding: 15px; } .cep-head { flex-direction: column; } .cep-current-title { flex-wrap: wrap; } }
+.cep-suggestions { margin-top: 18px; padding: 15px; border: 1px solid var(--charte-bordure); border-radius: 9px; background: var(--charte-surface2); }
+.cep-suggestions p { color: var(--charte-douce); font-size: 12px; margin: 7px 0; overflow-wrap: anywhere; }
+.cep-suggestion { padding: 10px 0; border-top: 1px solid var(--charte-bordure); font-size: 13px; }
+.cep-suggestion a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

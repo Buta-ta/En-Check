@@ -385,7 +385,7 @@ export default function FicheEmployeurModal({
 
                 {isBJ && !isCreate && activeTab === 'amo' && <section className="amo-fiche" aria-label="Gestion collective AMO"><div className="amo-fiche-drapeau"><DrapeauPays code="BJ" largeur={30} /><span>BÉNIN · FICHE PAYS</span></div><div className="amo-fiche-contenu"><p className="amo-fiche-alerte">Les nouvelles saisies créent des versions datées. Les couvertures antérieures à la première observation peuvent être inconnues ; vérifiez les périodes avant toute modification. Les bulletins établis ne sont pas modifiés.</p><fieldset disabled={!canEdit} onKeyDown={e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault() }} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}><CouvertureAmoEnMasse entrepriseId={entreprise.id} /></fieldset></div></section>}
 
-                {!isCreate && activeTab === 'conventions' && <ConventionProfilEntreprise key={entreprise.id} enterpriseId={entreprise.id} countryCode={entreprise.country_code} legacyName={entreprise.convention_collective} canEdit={canEdit} />}
+                {!isCreate && activeTab === 'conventions' && <ConventionProfilEntreprise key={entreprise.id} enterpriseId={entreprise.id} countryCode={entreprise.country_code} sector={entreprise.sector} legacyName={entreprise.convention_collective} canEdit={canEdit} />}
 
                 {/* ONGLET 1 : IDENTITÉ (10 champs, 2 colonnes de 5) */}
                 {activeTab === 'identite' && (
