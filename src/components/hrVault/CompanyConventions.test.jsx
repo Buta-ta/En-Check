@@ -73,3 +73,16 @@ it('isole les dépôts non confirmés et distingue leur reprise selon le déposa
   expect(container.textContent).toContain('Seul le déposant autorisé peut reprendre')
   expect(container.querySelectorAll('.cc-resume')).toHaveLength(1)
 })
+
+it('propose des repères documentaires sans qualifier ni modifier une pièce', async () => {
+  mocks.list.mockResolvedValue([{ ...row('Complète'), completed_at: '2026-01-01' }, row('Incomplète')])
+  await act(async () => root.render(<CompanyConventions enterpriseId="e1" adminId="a" canWrite={false} busy={false} onBusy={() => {}} />))
+  const items = [...container.querySelectorAll('.cc-document')]
+  expect(items[0].textContent).toContain('Préparer l’examen documentaire')
+  expect(items[0].textContent).toContain('signataires et ses annexes')
+  expect(items[0].textContent).toContain('versions ultérieures')
+  expect(items[0].textContent).toContain('ne permettent pas de conclure')
+  expect(items[1].textContent).not.toContain('Préparer l’examen documentaire')
+  expect(mocks.review).not.toHaveBeenCalled()
+  expect(mocks.decision).not.toHaveBeenCalled()
+})
