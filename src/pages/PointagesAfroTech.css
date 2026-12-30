@@ -8223,3 +8223,125 @@
   border-color: #d6b994;
   box-shadow: 3px 3px 0 #080605, 6px 6px 0 var(--pt-copper);
 }
+
+/* Compact date/search/filter dock beside the 24-hour activity card. */
+.pointages-afrotech-shell .pointages-flow-tools-layout {
+  display:grid;
+  grid-template-columns:minmax(0,1.8fr) minmax(310px,.92fr);
+  align-items:start;
+  gap:13px;
+  margin:0 0 14px;
+}
+.pointages-afrotech-shell .pointages-flow-tools-layout > .pointages-charts-grid {
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+  margin:0;
+}
+.pointages-afrotech-shell .pointages-toolbar {
+  min-width:0;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:9px!important;
+  margin:0!important;
+  padding:12px!important;
+  border:2px solid #302219!important;
+  border-radius:15px!important;
+  background:var(--pt-surface)!important;
+  box-shadow:2px 2px 0 #302219, 4px 4px 0 rgba(48,34,25,.22)!important;
+}
+.pointages-afrotech-shell .pointages-date-toolbar {
+  display:flex;
+  align-items:center;
+  gap:6px!important;
+  padding:6px!important;
+  border:2px solid #302219!important;
+  border-radius:11px!important;
+  background:#f28a16!important;
+  box-shadow:1px 2px 0 rgba(48,34,25,.4),inset 1px 1px 0 rgba(255,255,255,.55)!important;
+}
+.pointages-afrotech-shell .pointages-date-toolbar > button {
+  display:inline-flex;
+  min-width:34px;
+  min-height:34px;
+  align-items:center;
+  justify-content:center;
+  padding:7px 9px!important;
+  border:2px solid #302219!important;
+  border-radius:8px!important;
+  background:#fff9ef!important;
+  color:#302219!important;
+  box-shadow:1px 1px 0 rgba(48,34,25,.32);
+}
+.pointages-afrotech-shell .pointages-date-input-wrap { min-width:0; flex:1; }
+.pointages-afrotech-shell .pointages-date-toolbar input[type="date"] {
+  width:100%;
+  min-width:0;
+  color:#302219!important;
+  font-size:13px!important;
+  font-weight:800!important;
+}
+.pointages-afrotech-shell .pointages-search-row { min-width:0; }
+.pointages-afrotech-shell .pointages-search-input-wrap,
+.pointages-afrotech-shell .pointages-search-row > div:first-child {
+  min-width:0;
+  min-height:42px;
+  padding:8px 10px!important;
+  border:2px solid #302219!important;
+  border-radius:10px!important;
+  background:var(--pt-canvas)!important;
+  box-shadow:1px 2px 0 rgba(48,34,25,.25),inset 1px 1px 0 rgba(255,255,255,.75)!important;
+}
+.pointages-afrotech-shell .pointages-search-row input {
+  min-width:0;
+  font-size:12px!important;
+}
+.pointages-afrotech-shell .pointages-filter-row {
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px!important;
+}
+.pointages-afrotech-shell .pointages-filter-row > div {
+  min-width:0!important;
+  min-height:38px;
+  gap:5px!important;
+  padding:6px 8px!important;
+  border:2px solid #302219!important;
+  border-radius:9px!important;
+  background:var(--pt-surface-soft)!important;
+  box-shadow:1px 1px 0 rgba(48,34,25,.22);
+}
+.pointages-afrotech-shell .pointages-filter-row select {
+  min-width:0;
+  font-size:11px!important;
+}
+.pointages-afrotech-shell .pointages-filter-row .afro-export-btn,
+.pointages-afrotech-shell .pointages-filter-row .afro-import-btn,
+.pointages-afrotech-shell .pointages-filter-row > button {
+  min-height:38px;
+  border:2px solid #302219!important;
+  border-radius:9px!important;
+  box-shadow:1px 2px 0 rgba(48,34,25,.25);
+}
+.pointages-afrotech-shell .pointages-filter-row .afro-export-btn { background:#bc682d!important; }
+.pointages-afrotech-shell .pointages-filter-row .afro-import-btn { background:#302219!important; }
+.pointages-afrotech-shell .pointages-chart-card {
+  border-color:#302219!important;
+  border-radius:15px!important;
+  box-shadow:2px 2px 0 #302219,4px 4px 0 rgba(48,34,25,.2)!important;
+}
+.pointages-afrotech-shell[data-theme="dark"] .pointages-toolbar,
+.pointages-afrotech-shell[data-theme="dark"] .pointages-chart-card { border-color:#eadac6!important; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-toolbar { box-shadow:2px 2px 0 #eadac6,4px 4px 0 rgba(234,218,198,.15)!important; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-date-toolbar { border-color:#302219!important; }
+@media(max-width:1080px) {
+  .pointages-afrotech-shell .pointages-flow-tools-layout { grid-template-columns:minmax(0,1.35fr) minmax(290px,1fr); }
+}
+@media(max-width:820px) {
+  .pointages-afrotech-shell .pointages-flow-tools-layout { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:520px) {
+  .pointages-afrotech-shell .pointages-toolbar { padding:9px!important; }
+  .pointages-afrotech-shell .pointages-date-toolbar { flex-wrap:wrap; }
+  .pointages-afrotech-shell .pointages-date-toolbar input[type="date"] { flex-basis:100%; }
+  .pointages-afrotech-shell .pointages-filter-row { grid-template-columns:minmax(0,1fr); }
+}
