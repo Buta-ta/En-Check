@@ -71,6 +71,29 @@ describe('1. Le module lit la fiche réelle', () => {
     }
   })
 
+  it('les 42 entrées numériques ont des liens documentaires explicites, sans attribuer les sources parentes par défaut', () => {
+    const regles = reglesNumeriques(OBLIGATIONS_BJ)
+    expect(regles).toHaveLength(42)
+    for (const r of regles) {
+      expect(r.sourcesRegle.length, r.cle).toBeGreaterThan(0)
+      expect(r.sourcesRegle.every((lien) => lien.sourceKey && lien.role && lien.article), r.cle).toBe(true)
+      expect(r.applicabilite, r.cle).toBe('a_etablir')
+    }
+    const tauxHs = regles.filter((r) => r.cle.startsWith('majoration_'))
+    expect(tauxHs).toHaveLength(5)
+    expect(tauxHs.every((r) => r.sourcesRegle.some((lien) => lien.role === 'corroboration' && lien.sourceKey === 'cct_2005' && lien.article === 'art. 66'))).toBe(true)
+    for (const r of regles) {
+      const numero = String(r.article).match(/art(?:icle)?\.?\s*(\d+)/i)?.[1]
+      if (!numero) continue
+      for (const lien of r.sourcesRegle) {
+        const attendu = lien.role === 'corroboration' && lien.sourceKey === 'cct_2005' ? 'art. 66' : `art. ${numero}`
+        expect(lien.article, `${r.cle} → ${lien.sourceKey}`).toBe(attendu)
+      }
+    }
+    expect(regles.filter((r) => r.sourcesRegle.some((lien) => lien.statutAttribution === 'candidat_documentaire')))
+      .toHaveLength(34)
+  })
+
   it('les contrôles documentaires D2–D4 sont rattachés à leurs articles précis, sans trancher les questions ouvertes', () => {
     const regles = reglesNumeriques(OBLIGATIONS_BJ)
     const cas = [

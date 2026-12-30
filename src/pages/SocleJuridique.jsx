@@ -390,8 +390,9 @@ export default function SocleJuridique() {
                                 <strong>{lien.sourceKey || 'source sans clé'}</strong>
                                 {lien.article && <span>, {lien.article}</span>}
                                 <span> — {lien.role}</span>
-                                {lien.preuve && <span> · preuve {lien.preuve}</span>}
+                                {lien.preuve && <span> · preuve de la source déclarée {lien.preuve}</span>}
                                 {lien.preuveSupport && <span> · {lien.preuveSupport.replaceAll('_', ' ')}</span>}
+                                {lien.statutAttribution && <span> · attribution {lien.statutAttribution.replaceAll('_', ' ')}</span>}
                                 {lien.support && (
                                   <a href={lien.support} target="_blank" rel="noreferrer"> support consulté</a>
                                 )}

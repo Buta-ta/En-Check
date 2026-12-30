@@ -72,6 +72,8 @@ export function reglesNumeriques(obligations = []) {
         sourcesRegle: Array.isArray(regle.sourcesRegle) ? regle.sourcesRegle : [],
         applicabilite: regle.applicabilite ?? 'non_renseignee',
         noteRattachement: regle.noteRattachement ?? null,
+        // Indicateur documentaire explicite, jamais un état juridique.
+        statutAttribution: regle.statutAttribution ?? null,
         // Compatibilité uniquement : identifiant historique de la première
         // source parente. Ne pas l'interpréter comme fondement lorsque sourcesRegle
         // est vide; les nouveaux consommateurs doivent lire sourcesRegle.
