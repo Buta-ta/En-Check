@@ -718,7 +718,27 @@ export default function SocleJuridique() {
               <p className="socle-vide-aide">Choisis la source dans le catalogue. La base résout la clé vers son UUID et vérifie le pays. Un lien enregistré décrit la provenance; il n’atteste pas à lui seul le droit applicable.</p>
               {lienCible.sourcesRegleBase?.length > 0 && (
                 <ul className="socle-sources-regle" aria-label="Liens déjà enregistrés">
-                  {lienCible.sourcesRegleBase.map((lien, i) => <li key={`${lien.id || lien.sourceId}-${i}`}><strong>{lien.role}</strong> · {lien.sourceKey || lien.sourceId} · {lien.article} · {lien.applicability} · {lien.sourceVersion} · support: {lien.supportType || 'inconnu'} · version: {lien.versionStatus || 'inconnue'} · revue: {lien.humanReviewStatus || 'non revue'} <button type="button" className="socle-action" disabled={enCours || !lien.id} onClick={() => desactiverLien(lien)}>Désactiver</button></li>)}
+                  {lienCible.sourcesRegleBase.map((lien, i) => {
+                    const source = sourcesCatalogue.find((item) => item.id === lien.sourceId)
+                    return (
+                      <li key={`${lien.id || lien.sourceId}-${i}`}>
+                        <strong>{lien.role}: {source?.reference || lien.sourceKey || lien.sourceId}</strong>
+                        <span> · {lien.article || 'article non précisé'} · version citée {lien.sourceVersion || 'non précisée'}</span>
+                        <span> · lecture source: {source ? Socle.libellePreuve(source.preuve) : lien.proofStatus || 'inconnue'}</span>
+                        {source?.lu_le && <span> · lue le {jourLisible(source.lu_le)}</span>}
+                        <span> · applicabilité: {lien.applicability || 'inconnue'}{lien.applicabilityBasis ? ` (${lien.applicabilityBasis})` : ' — base non documentée'}</span>
+                        <span> · support: {lien.supportType || 'inconnu'} · version en vigueur: {lien.versionStatus || 'inconnue'}</span>
+                        {lien.effectiveFrom && <span> · effet du {jourLisible(lien.effectiveFrom)}{lien.effectiveTo ? ` au ${jourLisible(lien.effectiveTo)}` : ''}</span>}
+                        <span> · avenants: {lien.amendmentStatus || 'inconnus'} · revue humaine: {lien.humanReviewStatus || 'non revue'}</span>
+                        {lien.reviewScope && <span> · portée revue: {lien.reviewScope}</span>}
+                        {source?.editeur && <span> · autorité déclarée: {source.editeur}</span>}
+                        {source?.url && <> · <a href={source.url} target="_blank" rel="noreferrer">support consulté</a></>}
+                        {source?.ce_qui_manque && <small> · réserve catalogue: {source.ce_qui_manque}</small>}
+                        {lien.scopeNote && <small> · portée notée: {lien.scopeNote}</small>}
+                        <button type="button" className="socle-action" disabled={enCours || !lien.id} onClick={() => desactiverLien(lien)}>Désactiver (trace conservée)</button>
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
               <div className="socle-champs">
