@@ -58,6 +58,69 @@ describe('1. Le module lit la fiche réelle', () => {
     expect(r.unite).toBe('heures')
     expect(r.article).toBe('art. 142')
   })
+
+  it('les durées d’essai restent rattachées explicitement à la CCT, avec preuve de support distincte et applicabilité à établir', () => {
+    const regles = reglesNumeriques(OBLIGATIONS_BJ)
+    for (const cle of ['essai_occasionnel_saisonnier', 'essai_execution', 'essai_maitrise_cadre']) {
+      const r = regles.find((x) => x.cle === cle)
+      expect(r.sourcesRegle).toHaveLength(1)
+      expect(r.sourcesRegle[0].sourceKey).toBe('cct_2005')
+      expect(r.sourcesRegle[0].role).toBe('fondement_conventionnel_propose')
+      expect(r.sourcesRegle[0].preuveSupport).toBe('transcription_secondaire_consultee_rapportee')
+      expect(r.applicabilite).toBe('a_etablir')
+    }
+  })
+
+  it('les 42 entrées numériques ont des liens documentaires explicites, sans attribuer les sources parentes par défaut', () => {
+    const regles = reglesNumeriques(OBLIGATIONS_BJ)
+    expect(regles).toHaveLength(42)
+    for (const r of regles) {
+      expect(r.sourcesRegle.length, r.cle).toBeGreaterThan(0)
+      expect(r.sourcesRegle.every((lien) => lien.sourceKey && lien.role && lien.article), r.cle).toBe(true)
+      expect(r.applicabilite, r.cle).toBe('a_etablir')
+    }
+    const tauxHs = regles.filter((r) => r.cle.startsWith('majoration_'))
+    expect(tauxHs).toHaveLength(5)
+    expect(tauxHs.every((r) => r.sourcesRegle.some((lien) => lien.role === 'corroboration' && lien.sourceKey === 'cct_2005' && lien.article === 'art. 66'))).toBe(true)
+    for (const r of regles) {
+      const numero = String(r.article).match(/art(?:icle)?\.?\s*(\d+)/i)?.[1]
+      if (!numero) continue
+      for (const lien of r.sourcesRegle) {
+        const attendu = lien.role === 'corroboration' && lien.sourceKey === 'cct_2005' ? 'art. 66' : `art. ${numero}`
+        expect(lien.article, `${r.cle} → ${lien.sourceKey}`).toBe(attendu)
+      }
+    }
+    expect(regles.filter((r) => r.sourcesRegle.some((lien) => lien.statutAttribution === 'candidat_documentaire')))
+      .toHaveLength(34)
+  })
+
+  it('les contrôles documentaires D2–D4 sont rattachés à leurs articles précis, sans trancher les questions ouvertes', () => {
+    const regles = reglesNumeriques(OBLIGATIONS_BJ)
+    const cas = [
+      ['temps_partiel_seuil', 'art. 14', 'controle_documentaire_rapporte_D2'],
+      ['modification_delai_reflexion', 'art. 24', 'controle_documentaire_rapporte_D3'],
+      ['delai_de_reflexion_modification', 'art. 24', 'controle_documentaire_rapporte_D3'],
+      ['indemnite_irregulier_forme', 'art. 29', 'controle_documentaire_rapporte_D4'],
+    ]
+    for (const [cle, article, preuveSupport] of cas) {
+      const r = regles.find((x) => x.cle === cle)
+      expect(r.sourcesRegle[0]).toMatchObject({
+        sourceKey: 'loi_2017_05', role: 'fondement', article, preuveSupport,
+      })
+      expect(r.applicabilite).toBe('a_etablir')
+    }
+    expect(regles.find((x) => x.cle === 'temps_partiel_seuil').noteRattachement).toContain('légale ou conventionnelle')
+  })
+
+  it('une source explicitement attachée à une règle ne se confond pas avec celles de son obligation parente', () => {
+    const r = reglesNumeriques(OBLIGATIONS_BJ).find((x) => x.cle === 'heures_complementaires_plafond')
+    expect(r.sourcesRegle).toEqual([
+      { sourceKey: 'arrete_temps_partiel_2004', role: 'fondement', article: 'art. 5', preuve: 'RESUME_SEULEMENT' },
+    ])
+    expect(r.applicabilite).toBe('a_etablir')
+    expect(r.sources).toEqual(['loi_2017_05', 'cct_2005'])
+    expect(r.sourceId).toBe('loi_2017_05') // legacy field; not the rule-level attribution
+  })
 })
 
 describe('2. Comparer : cinq états, aucun déguisé', () => {

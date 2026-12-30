@@ -1,6 +1,6 @@
 import PanneauDroit, { sourcesDuDomaine } from './PanneauDroit'
 import { DOMAINE_TEMPS } from '../lib/conformiteTempsTravail'
-import { sourceFondeRegle } from '../lib/socleJuridique'
+import { evaluerLiensSourcesRegle } from '../lib/liensSourcesRegle'
 
 const formatMinutes = (minutes) => `${Math.floor((Number(minutes) || 0) / 60)} h ${String((Number(minutes) || 0) % 60).padStart(2, '0')}`
 
@@ -8,7 +8,9 @@ export default function ModaleAlertePlanning({ alerte, vue = 'calcul', surFermer
   if (!alerte) return null
   const { employee, pays, debut, fin, minutesSemaine, seuilHebdo, plafondHebdo, plafondJour, joursAuDela = [], hebdoAuDelaSeuil, hebdoAuDelaPlafond } = alerte
   const sources = pays ? sourcesDuDomaine(pays, DOMAINE_TEMPS).sources : []
-  const sourceVerifiee = sources.some((source) => sourceFondeRegle(source).ok)
+  const sourcesRegle = alerte.sourcesRegle || []
+  const sourceVerifiee = sourcesRegle.length > 0
+    && sourcesRegle.every((item) => evaluerLiensSourcesRegle(item.links, { countryCode: pays }).ok)
   const disponible = Boolean(sourceVerifiee && Number.isFinite(minutesSemaine))
   const depassePlafond = joursAuDela.length > 0 || hebdoAuDelaPlafond
   const verdict = !disponible
@@ -30,6 +32,7 @@ export default function ModaleAlertePlanning({ alerte, vue = 'calcul', surFermer
       titre={vue === 'calcul' ? 'Calcul prévisionnel du planning' : 'Règle juridique du planning'}
       pays={pays}
       domaine={DOMAINE_TEMPS}
+      sourcesRegle={sourcesRegle}
       article={vue === 'calcul' ? 'horaires prévus' : 'durée du travail'}
       verdict={verdict}
       ton={!disponible ? 'inconnu' : depassePlafond || hebdoAuDelaSeuil ? 'alerte' : 'ok'}

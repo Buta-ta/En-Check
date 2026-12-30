@@ -404,7 +404,7 @@ describe('10. La loi 2017-05 — le texte qui déplace le licenciement', () => {
     //        remplace l'URL par celle du Drive, la preuve ne repose plus sur
     //        un fichier lisible.
     expect(src().preuve).toBe(PREUVE.LU)
-    expect(src().url).toContain('documentation-anbenin.org')
+    expect(src().url).toContain('sgg.gouv.bj/doc/loi-2017-05/download')
     //  Le scan du Drive reste un scan : la fiche ne doit pas prétendre l'avoir lu.
     expect(src().source_secondaire).toContain('scan')
   })
@@ -493,7 +493,7 @@ describe('11. Le fichier « 2020-024 » ne contient PAS l’arrêté 2020-024', 
   //  ⚠️ C'EST LE PIÈGE DU ROUND 165, ET IL AURAIT ÉTÉ FACILE À NE PAS VOIR.
   //
   //     Le fichier du Drive s'appelle « ARRETE ANNEE 2020-024 pdf.pdf ». Il
-  //     contient un DÉCRET n° 2020-454 du 23 septembre 2020 sur les
+  //     contient un DÉCRET n° 2020-458 du 23 septembre 2020 sur les
   //     organisations syndicales. L'arrêté 2020-024 du 09 juin 2020 sur les
   //     services de santé au travail est un AUTRE texte, resté introuvable.
   //
@@ -501,9 +501,9 @@ describe('11. Le fichier « 2020-024 » ne contient PAS l’arrêté 2020-024', 
   //     les syndicats à la place d'un texte sur la médecine du travail.
 
   it('la source enregistrée porte le nom que le PDF lui donne', () => {
-    const s = SOURCES_BJ.find(x => x.cle === 'decret_2020_454_syndicats')
+    const s = SOURCES_BJ.find(x => x.cle === 'decret_2020_458_syndicats')
     expect(s).toBeDefined()
-    expect(s.reference).toContain('2020-454')
+    expect(s.reference).toContain('2020-458')
     expect(s.reference).toContain('23 septembre 2020')
     expect(s.reference).not.toContain('2020-024')
   })
@@ -514,14 +514,14 @@ describe('11. Le fichier « 2020-024 » ne contient PAS l’arrêté 2020-024', 
   })
 
   it('le décret est lu en entier, dans un PDF natif', () => {
-    const s = SOURCES_BJ.find(x => x.cle === 'decret_2020_454_syndicats')
+    const s = SOURCES_BJ.find(x => x.cle === 'decret_2020_458_syndicats')
     expect(s.preuve).toBe(PREUVE.LU)
     expect(sourceFondeRegle(s).ok).toBe(true)
     expect(s.lu).toContain('13 articles')
   })
 
   it('il abroge le décret de 2013, comme l’arrêté de 2021 abrogeait 2000', () => {
-    const s = SOURCES_BJ.find(x => x.cle === 'decret_2020_454_syndicats')
+    const s = SOURCES_BJ.find(x => x.cle === 'decret_2020_458_syndicats')
     expect(s.portee).toContain('2013-552')
   })
 

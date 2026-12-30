@@ -48,7 +48,7 @@
  *    où elles sont lisibles. Le socle versionné ne prétend pas tout porter.
  *
  * @param {Array} obligations  les obligations d'une fiche pays
- * @returns {Array<{domaine, cle, libelle, valeur, unite, article, sourceId}>}
+ * @returns {Array<{domaine, cle, libelle, valeur, unite, article, sourceId, sourcesRegle, applicabilite}>}
  */
 export function reglesNumeriques(obligations = []) {
   const sortie = []
@@ -66,8 +66,17 @@ export function reglesNumeriques(obligations = []) {
         //  L'article tel qu'il est écrit dans la fiche (« art. 147 »). C'est
         //  lui qui sera confronté au socle, pas un numéro reconstitué.
         article: regle.article ?? null,
-        //  La première source de l'obligation : c'est celle qui fonde la règle
-        //  quand la règle elle-même ne nomme pas sa source.
+        // Les rattachements au niveau de la règle priment; les sources parentes
+        // restent disponibles pour compatibilité, mais ne sont pas une preuve
+        // automatique du fondement de chaque ligne.
+        sourcesRegle: Array.isArray(regle.sourcesRegle) ? regle.sourcesRegle : [],
+        applicabilite: regle.applicabilite ?? 'non_renseignee',
+        noteRattachement: regle.noteRattachement ?? null,
+        // Indicateur documentaire explicite, jamais un état juridique.
+        statutAttribution: regle.statutAttribution ?? null,
+        // Compatibilité uniquement : identifiant historique de la première
+        // source parente. Ne pas l'interpréter comme fondement lorsque sourcesRegle
+        // est vide; les nouveaux consommateurs doivent lire sourcesRegle.
         sourceId: Array.isArray(obligation.sources) ? (obligation.sources[0] ?? null) : null,
         //  Les sources de l'obligation entières, pour que l'écran puisse dire
         //  « cette valeur vient de tel texte » sans relire la fiche.
@@ -145,6 +154,8 @@ export function comparerSocle({ duCode = [], deLaBase = [] } = {}) {
       valeurBase: enBase.valeur === null || enBase.valeur === undefined ? null : Number(enBase.valeur),
       uniteBase,
       sourceBase: enBase.source_reference ?? enBase.reference ?? null,
+      regleIdBase: enBase.regleId ?? enBase.regle_id ?? null,
+      sourcesRegleBase: Array.isArray(enBase.sources) ? enBase.sources : [],
       articleBase: enBase.article_cite ?? null,
       dateEffetBase: enBase.date_effet ?? null,
       joursDepuisLecture: Number.isInteger(enBase.jours_depuis_lecture) ? enBase.jours_depuis_lecture : null,
@@ -162,6 +173,8 @@ export function comparerSocle({ duCode = [], deLaBase = [] } = {}) {
       unite: null,
       article: null,
       sourceId: null,
+      regleIdBase: ligne.regleId ?? ligne.regle_id ?? null,
+      sourcesRegleBase: Array.isArray(ligne.sources) ? ligne.sources : [],
       sources: [],
       etat: 'base_seule',
       valeurBase: ligne.valeur === null || ligne.valeur === undefined ? null : Number(ligne.valeur),

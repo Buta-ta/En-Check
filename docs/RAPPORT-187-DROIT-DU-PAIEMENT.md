@@ -3,7 +3,11 @@
 **Date** : 24 octobre 2026
 **Branche** : `arena/bdb0829f-en-check`
 **Sources** : Code du travail béninois (loi n° 98-004 du 27 janvier 1998), PDF de
-l'Assemblée nationale, **articles 220 à 222 lus verbatim**.
+l'Assemblée nationale, **articles 220 à 222 lus verbatim**. Vérification croisée de
+l'article 222 dans le « Code social et jurisprudence » publié par le Ministère du
+Travail et de la Fonction Publique / Direction Générale du Travail :
+https://preprodmtfp.gouv.bj/pprod-sitewebapi/storage/docs/2411050055-881pdf.pdf
+(la recherche textuelle de cette copie gouvernementale restitue les articles 221 et 222).
 
 ---
 

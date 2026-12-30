@@ -89,6 +89,7 @@ export default function PanneauDroit({
   domaine = 'heures_supplementaires',
   pays,
   article,
+  sourcesRegle = [],
   verdict,
   ton = 'alerte',
   explication,
@@ -137,6 +138,27 @@ export default function PanneauDroit({
         {explication && <p className="pd-explication">{explication}</p>}
         {consequence && <p className="pd-consequence">{consequence}</p>}
 
+        {sourcesRegle.length > 0 && (
+          <section className="pd-textes" aria-label="Provenance propre à chaque règle">
+            <h3 className="pd-section-titre">Liens documentaires par règle</h3>
+            {sourcesRegle.map((item) => (
+              <article className="pd-carte" key={item.ruleKey}>
+                <strong>{item.label || item.ruleKey}</strong>
+                {item.links?.length ? item.links.map((link, index) => (
+                  <p className="pd-consequence" key={`${link.sourceKey || link.sourceId || 'source'}-${index}`}>
+                    {link.sourceKey || link.sourceId || 'Source non résolue'} · {link.role || 'rôle inconnu'}
+                    {link.article && ` · ${link.article}`}
+                    {` · preuve ${link.proofStatus || link.preuve || 'inconnue'}`}
+                    {` · applicabilité ${link.applicability || item.applicabilite || 'inconnue'}`}
+                    {link.sourceVersion && ` · version ${link.sourceVersion}`}
+                    {link.statutAttribution && ` · attribution ${link.statutAttribution}`}
+                  </p>
+                )) : <p className="pd-consequence">Aucun lien explicite enregistré pour cette règle.</p>}
+              </article>
+            ))}
+          </section>
+        )}
+
         {children}
 
         {!sansSources && sources.length > 0 && (
@@ -147,8 +169,9 @@ export default function PanneauDroit({
                   « les textes de du Bénin » sur chaque panneau (le Congo est
                   nommé « Congo (Brazzaville) », donc la préposition composée
                   reste juste pour les deux fiches du dépôt). */}
-              Ce que disent les textes {pays ? `du ${nomDuPays(pays)}` : 'du pays'}
+              Sources déclarées pour ce domaine (pas nécessairement ce fondement)
             </h3>
+            <p className="pd-consequence">Ces sources viennent de la fiche du domaine. Elles ne sont pas attribuées automatiquement à la règle affichée; consulter ci-dessus ses liens propres, s’ils existent.</p>
             {sources.map((s) => (
               <article className="pd-carte" key={s.cle}>
                 <header className="pd-carte-tete">

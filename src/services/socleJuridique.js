@@ -59,6 +59,8 @@ export function normaliserLigne(ligne = {}) {
   const nombre = (v) => (v === null || v === undefined || v === '' ? null : Number(v))
   return {
     regleId: ligne.regle_id ?? null,
+    // Aliases consumed by the provenance editor in SocleJuridique.jsx.
+    regleIdBase: ligne.regle_id ?? null,
     domaine: ligne.domaine ?? null,
     cle: ligne.cle ?? null,
     libelle: ligne.libelle || ligne.cle || '',
@@ -71,6 +73,10 @@ export function normaliserLigne(ligne = {}) {
     sourceReference: ligne.source_reference ?? null,
     sourcePreuve: ligne.source_preuve ?? null,
     sourceLuLe: ligne.source_lu_le ?? null,
+    // All rule-level provenance links, including role and applicability. An empty
+    // array is an explicit lack of qualified links, never an inherited source.
+    sources: Array.isArray(ligne.sources) ? ligne.sources : [],
+    sourcesRegleBase: Array.isArray(ligne.sources) ? ligne.sources : [],
     //  ⚠️ `null` N'EST PAS `0`. Une règle sans source n'a pas « zéro jour »
     //  d'ancienneté : elle a une ancienneté INCONNUE. Les confondre ferait
     //  afficher « relue ce matin » sur une règle que personne n'a jamais lue.
@@ -87,6 +93,43 @@ export function normaliserLignes(lignes = []) {
     .sort((a, b) => a.domaine.localeCompare(b.domaine) || a.cle.localeCompare(b.cle))
 }
 
+/** Sources existantes du pays, avec leurs UUID réels pour les sélecteurs d'écriture. */
+export async function sources({ pays }) {
+  if (!pays) throw new Error('Le pays est obligatoire pour charger ses sources.')
+  const [national, supra] = await Promise.all([
+    db().from('encheck_socle_sources').select('id, pays_code, cle, nature, reference, preuve, url').eq('pays_code', pays).order('cle'),
+    db().from('encheck_socle_sources').select('id, pays_code, cle, nature, reference, preuve, url').is('pays_code', null).order('cle'),
+  ])
+  if (national.error) throw traduireErreur(national.error)
+  if (supra.error) throw traduireErreur(supra.error)
+  return [...(Array.isArray(national.data) ? national.data : []), ...(Array.isArray(supra.data) ? supra.data.filter((s) => s.nature === 'SUPRANATIONAL') : [])]
+    .filter((source) => typeof source?.id === 'string' && source.id.length > 0)
+}
+
+/** Résout une clé lisible vers l’unique UUID du catalogue du pays, sans deviner. */
+export async function resoudreSourceUuid({ pays, sourceKey }) {
+  if (!pays || !sourceKey) return { ok: false, code: 'entree_incomplete', sourceId: null }
+  let catalogue
+  try {
+    const { data, error } = await db()
+      .from('encheck_socle_sources')
+      .select('id, pays_code, cle, nature, reference, preuve, url')
+      .eq('cle', sourceKey)
+    if (error) throw traduireErreur(error)
+    catalogue = Array.isArray(data) ? data : []
+  } catch (error) {
+    return { ok: false, code: 'catalogue_indisponible', sourceId: null, motif: error.message }
+  }
+  const matches = catalogue.filter((s) => s.cle === sourceKey
+    && (s.pays_code === pays || (s.pays_code == null && s.nature === 'SUPRANATIONAL')))
+  if (matches.length === 0) return { ok: false, code: 'source_absente', sourceId: null }
+  if (matches.length !== 1) return { ok: false, code: 'source_ambigue', sourceId: null }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matches[0].id)) {
+    return { ok: false, code: 'uuid_invalide', sourceId: null }
+  }
+  return { ok: true, code: null, sourceId: matches[0].id, source: matches[0] }
+}
+
 /** Toutes les règles légales d'un pays en vigueur à une date. */
 export async function lignes({ pays, date = null }) {
   const { data, error } = await db().rpc('encheck_socle_lignes', {
@@ -94,6 +137,17 @@ export async function lignes({ pays, date = null }) {
     //  ⚠️ On n'envoie PAS `new Date()` quand l'appelant n'a rien donné : le
     //  défaut vit en base (`current_date`), et c'est la date du SERVEUR, pas
     //  celle du poste — un poste mal réglé décalerait les règles d'un jour.
+    ...(date ? { p_date: date } : {}),
+  })
+  if (error) throw traduireErreur(error)
+  return normaliserLignes(data)
+}
+
+/** Règles légales avec tous leurs liens qualifiés par règle. */
+export async function lignesMulti({ pays, date = null }) {
+  if (!pays) throw new Error('Le pays est obligatoire pour lire les règles multi-sources.')
+  const { data, error } = await db().rpc('encheck_socle_lignes_multi', {
+    p_pays: pays,
     ...(date ? { p_date: date } : {}),
   })
   if (error) throw traduireErreur(error)
@@ -163,6 +217,38 @@ export async function ecrireRegle({
     ...(dateEffet ? { p_date_effet: dateEffet } : {}),
     p_libelle: libelle,
     p_portee: portee,
+  })
+  if (error) throw traduireErreur(error)
+  return data
+}
+
+/** Crée ou met à jour un lien règle-source par clé lisible; la DB résout l’UUID. */
+export async function ecrireLienRegle({
+  regleId, sourceKey, role, article, version, supportUrl = null, portee = null,
+  applicabilite = 'unknown', baseApplicabilite = null, motif, provenance = {},
+}) {
+  const { data, error } = await db().rpc('encheck_socle_regle_source_ecrire', {
+    p_regle_id: regleId,
+    p_source_key: sourceKey,
+    p_role: role,
+    p_article_cite: article,
+    p_version_reference: version,
+    p_support_url: supportUrl,
+    p_portee: portee,
+    p_applicabilite: applicabilite,
+    p_applicabilite_base: baseApplicabilite,
+    p_motif: motif,
+    p_provenance: provenance,
+  })
+  if (error) throw traduireErreur(error)
+  return data
+}
+
+/** Désactive un lien erroné sans le supprimer; la justification reste auditée. */
+export async function desactiverLienRegle({ lienId, motif }) {
+  const { data, error } = await db().rpc('encheck_socle_regle_source_desactiver', {
+    p_lien_id: lienId,
+    p_motif: motif,
   })
   if (error) throw traduireErreur(error)
   return data

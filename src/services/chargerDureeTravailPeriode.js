@@ -1,6 +1,7 @@
 import { agregerDureeTravailPeriodes } from './dureeTravailPeriodes'
-import { reglePays, preuveDuDomaine, DOMAINE_TEMPS, DOMAINE_HS } from '../lib/conformiteTempsTravail'
-import { sourceFondeRegle } from '../lib/socleJuridique'
+import { DOMAINE_TEMPS, DOMAINE_HS } from '../lib/conformiteTempsTravail'
+import { lignesMulti } from './socleJuridique'
+import { evaluerLiensSourcesRegle } from '../lib/liensSourcesRegle'
 import { analyserReposHebdomadaire } from './reposHebdomadaire'
 import { journeesReposDepuisPointages, evaluerReposQuotidien } from './reposQuotidien'
 import { chargerSeuilsPointage } from './seuilsPointage'
@@ -10,6 +11,28 @@ import { analyserTravailNuit } from './travailNuit'
 const TAILLE_PAGE = 1000
 const CACHE_MS = 30_000
 const cachePeriodes = new Map()
+
+export function provenanceSocleRegle(lignes, pays, domaine, cle) {
+  const ligne = (lignes || []).find((item) => item.domaine === domaine && item.cle === cle)
+  const decision = ligne
+    ? evaluerLiensSourcesRegle(ligne.sources, { countryCode: pays })
+    : { ok: false, code: 'regle_absente' }
+  return {
+    ruleKey: cle,
+    label: ligne?.libelle || cle,
+    article: ligne?.article || null,
+    status: decision.ok ? 'applicable' : decision.code,
+    applicabilite: ligne?.sources?.find((l) => l.role === 'fondement')?.applicability || 'unknown',
+    links: ligne?.sources || [],
+  }
+}
+
+export function valeurSocleRegleApplicable(lignes, pays, domaine, cle) {
+  const ligne = (lignes || []).find((item) => item.domaine === domaine && item.cle === cle)
+  if (!ligne || provenanceSocleRegle(lignes, pays, domaine, cle).status !== 'applicable'
+    || ligne.valeur == null || !Number.isFinite(Number(ligne.valeur))) return null
+  return Number(ligne.valeur)
+}
 
 async function lireToutesLesPages(construireRequete) {
   const lignes = []
@@ -147,21 +170,30 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
     ])
     return [employe.id, { ...regle, seuilEntreprise: seuils?.reposQuotidienHeures }]
   })))
+  const paysRegles = [...new Set(employes.map((e) => e.enterprises?.country_code).filter(Boolean))]
+  const reglesSocleParPays = new Map(await Promise.all(paysRegles.map(async (pays) => {
+    try {
+      return [pays, await lignesMulti({ pays, date })]
+    } catch {
+      // Source/RPC indisponible : aucune règle n’est promue depuis la fiche.
+      return [pays, []]
+    }
+  })))
 
   for (const employe of employes) {
     const timezone = employe.enterprises?.timezone || 'UTC'
     const codePays = employe.enterprises?.country_code || null
     const reglesJeunes = reglesProtectionMineurs(codePays)
     const typeContrat = String(employe.contract_type || '').toLowerCase()
-    const preuveTemps = preuveDuDomaine(codePays, DOMAINE_TEMPS)
-    const preuveHs = preuveDuDomaine(codePays, DOMAINE_HS)
-    const tempsVerifie = Boolean(preuveTemps && sourceFondeRegle(preuveTemps).ok)
-    const hsVerifie = Boolean(preuveHs && sourceFondeRegle(preuveHs).ok)
-    const seuilHebdomadaire = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'duree_hebdomadaire')?.valeur) || null : null
-    const plafondJournalier = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'plafond_journalier')?.valeur) || null : null
-    const plafondHebdomadaire = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'plafond_hebdomadaire')?.valeur) || null : null
-    const reposMinimumHeures = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'repos_hebdomadaire')?.valeur) || null : null
-    const contingentDuPays = hsVerifie ? Number(reglePays(codePays, DOMAINE_HS, 'contingent_annuel')?.valeur) || null : null
+    // Attribution par règle, depuis la projection multi-sources du socle.
+    const reglesSocle = reglesSocleParPays.get(codePays) || []
+    const valeurSiFondementEtabli = (domaine, cle) =>
+      valeurSocleRegleApplicable(reglesSocle, codePays, domaine, cle)
+    const seuilHebdomadaire = valeurSiFondementEtabli(DOMAINE_TEMPS, 'duree_hebdomadaire')
+    const plafondJournalier = valeurSiFondementEtabli(DOMAINE_TEMPS, 'plafond_journalier')
+    const plafondHebdomadaire = valeurSiFondementEtabli(DOMAINE_TEMPS, 'plafond_hebdomadaire')
+    const reposMinimumHeures = valeurSiFondementEtabli(DOMAINE_TEMPS, 'repos_hebdomadaire')
+    const contingentDuPays = valeurSiFondementEtabli(DOMAINE_HS, 'contingent_annuel')
     const embauche = String(employe.hire_date || '').slice(0, 10)
     const embaucheConnue = embauche.length === 10 && embauche[4] === '-' && embauche[7] === '-'
     let contingentApplicable = embaucheConnue ? contingentDuPays : null
@@ -194,8 +226,14 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
       plafondHebdomadaireHeures: plafondHebdomadaire,
       contingentAnnuelHeures: contingentApplicable,
     }
+    const clesSeuils = [
+      ['duree_hebdomadaire', DOMAINE_TEMPS], ['plafond_journalier', DOMAINE_TEMPS],
+      ['plafond_hebdomadaire', DOMAINE_TEMPS], ['repos_hebdomadaire', DOMAINE_TEMPS],
+      ['contingent_annuel', DOMAINE_HS],
+    ]
     parEmploye[employe.id] = {
       ...periodeAgregee,
+      provenancesRegles: clesSeuils.map(([cle, domaine]) => provenanceSocleRegle(reglesSocle, codePays, domaine, cle)),
       reposHebdomadaire: reposMinimumHeures ? analyserReposHebdomadaire({
         pointages: badges, fuseau: timezone, debut, fin: date, embauche: employe.hire_date,
         reposMinimumHeures,
