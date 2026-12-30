@@ -1665,6 +1665,15 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 15,
           unite: 'jours',
           article: 'CCT 2005, art. 9',
+          // Proposition documentaire du chantier conventions : rattachement à la
+          // CCT, distinct de la notice source et sans conclure à son applicabilité.
+          sourcesRegle: [{
+            sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
+            support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
+            preuveSupport: 'transcription_secondaire_consultee_rapportee',
+            version: 'a_verifier',
+          }],
+          applicabilite: 'a_etablir',
           texte: '15 jours pour les travailleurs engagés à titre occasionnel, '
             + 'saisonnier ou temporaire',
         },
@@ -1674,6 +1683,13 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 1,
           unite: 'mois',
           article: 'CCT 2005, art. 9',
+          sourcesRegle: [{
+            sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
+            support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
+            preuveSupport: 'transcription_secondaire_consultee_rapportee',
+            version: 'a_verifier',
+          }],
+          applicabilite: 'a_etablir',
           texte: '01 mois pour les agents d’exécution (manœuvres, employés ou ouvriers)',
         },
         {
@@ -1682,6 +1698,13 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 3,
           unite: 'mois',
           article: 'CCT 2005, art. 9',
+          sourcesRegle: [{
+            sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
+            support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
+            preuveSupport: 'transcription_secondaire_consultee_rapportee',
+            version: 'a_verifier',
+          }],
+          applicabilite: 'a_etablir',
           texte: '03 mois pour les agents de maîtrise, cadres et assimilés',
         },
         {

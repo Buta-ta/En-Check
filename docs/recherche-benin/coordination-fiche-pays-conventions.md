@@ -64,6 +64,12 @@ Pour un scénario de paie fictif, afficher séparément :
 4. **Calcul/simulation** : règles retenues et données d'entrée visibles; résultat arithmétique présenté comme simulation jusqu'à validation du fondement et du champ.
 5. **Blocage/limites** : source indisponible, lecture en erreur, convention/applicabilité non établie, conflit, cumul non tranché ou période chevauchante — chacun avec son état, jamais un repli présenté comme droit vérifié.
 
+## Cas de comparaison reçu — durées d'essai CCT art. 9
+
+Le chantier conventions a proposé trois liens au niveau de la règle (`essai_occasionnel_saisonnier`, `essai_execution`, `essai_maitrise_cadre`) vers `cct_2005`, rôle de fondement conventionnel proposé, support de transcription secondaire rapporté comme consulté, version et applicabilité à établir. La notice NATLEX de la CCT ne doit pas être présentée comme preuve de lecture de l'article 9; aucune source légale supplémentaire n'est inférée de l'obligation parente.
+
+Pour tester le format sur des cas réels, la fiche locale porte désormais ces trois liens provisoires ainsi que les deux liens de l'arrêté 469 déjà documentés. Le champ de support garde sa provenance distincte de la source texte; les valeurs non numériques, comme celles des durées d'essai, ne sont pas aplaties par `reglesNumeriques()`. Ce test de données n'approuve ni le schéma DB ni la validité juridique. Vérification en attente : copie officielle/version de la CCT, champ et applicabilité, puis inspection des consommateurs qui utilisent encore le champ historique `sourceId`.
+
 ## Questions à trancher entre les deux chantiers
 
 1. Pour chaque règle du tableau des 42, quelle source précise fonde la ligne elle-même, et quelles références ne sont que celles de l'obligation parente?

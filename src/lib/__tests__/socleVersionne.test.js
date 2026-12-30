@@ -59,6 +59,18 @@ describe('1. Le module lit la fiche réelle', () => {
     expect(r.article).toBe('art. 142')
   })
 
+  it('les durées d’essai restent rattachées explicitement à la CCT, avec preuve de support distincte et applicabilité à établir', () => {
+    const regles = reglesNumeriques(OBLIGATIONS_BJ)
+    for (const cle of ['essai_occasionnel_saisonnier', 'essai_execution', 'essai_maitrise_cadre']) {
+      const r = regles.find((x) => x.cle === cle)
+      expect(r.sourcesRegle).toHaveLength(1)
+      expect(r.sourcesRegle[0].sourceKey).toBe('cct_2005')
+      expect(r.sourcesRegle[0].role).toBe('fondement_conventionnel_propose')
+      expect(r.sourcesRegle[0].preuveSupport).toBe('transcription_secondaire_consultee_rapportee')
+      expect(r.applicabilite).toBe('a_etablir')
+    }
+  })
+
   it('une source explicitement attachée à une règle ne se confond pas avec celles de son obligation parente', () => {
     const r = reglesNumeriques(OBLIGATIONS_BJ).find((x) => x.cle === 'heures_complementaires_plafond')
     expect(r.sourcesRegle).toEqual([
