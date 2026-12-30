@@ -63,4 +63,15 @@ create policy company_convention_storage_insert on storage.objects for insert to
  bucket_id = 'employee-hr-documents' and public.encheck_company_convention_object_allowed(name,'insert'));
 create policy company_convention_storage_cleanup on storage.objects for delete to authenticated using (
  bucket_id = 'employee-hr-documents' and public.encheck_company_convention_object_allowed(name,'cleanup'));
+-- Les politiques Storage permissives préexistantes s'additionnent en OR :
+-- empêcher qu'une fiche salarié forgée confère accès à ce nouveau préfixe.
+create policy company_convention_storage_read_guard on storage.objects as restrictive for select to authenticated using (
+ bucket_id <> 'employee-hr-documents' or name not like 'company-conventions/%'
+ or public.encheck_company_convention_object_allowed(name,'read'));
+create policy company_convention_storage_insert_guard on storage.objects as restrictive for insert to authenticated with check (
+ bucket_id <> 'employee-hr-documents' or name not like 'company-conventions/%'
+ or public.encheck_company_convention_object_allowed(name,'insert'));
+create policy company_convention_storage_delete_guard on storage.objects as restrictive for delete to authenticated using (
+ bucket_id <> 'employee-hr-documents' or name not like 'company-conventions/%'
+ or public.encheck_company_convention_object_allowed(name,'cleanup'));
 commit;

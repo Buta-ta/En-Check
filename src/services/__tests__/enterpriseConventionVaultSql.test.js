@@ -25,6 +25,9 @@ beforeAll(async () => {
     create function public.admin_has_access_to_enterprise(uuid) returns boolean language sql stable as $$select $1::text = current_setting('app.tenant',true)$$;
     create function public.encheck_custom_role_id() returns uuid language sql stable as $$select case when current_setting('app.permission',true) = 'yes' then null else '${doc}'::uuid end$$;
     create function public.encheck_custom_has_permission(text,text,uuid) returns boolean language sql stable as $$select false$$;`)
+  // Simule une politique RH permissive trop large : les garde-fous doivent
+  // continuer à isoler le nouveau préfixe malgré le OR des politiques.
+  await db.exec(`create policy legacy_leaky_read on storage.objects for select to authenticated using (current_setting('app.legacy', true) = 'yes');` )
   await db.exec(readFileSync(new URL('../../../supabase/migrations/20261230100000_conventions_coffre_entreprise_prepare.sql', import.meta.url), 'utf8'))
 })
 afterAll(async () => db.close())
@@ -43,6 +46,20 @@ describe('coffre convention entreprise — RLS locale', () => {
       expect((await db.query('select * from storage.objects')).rows).toHaveLength(0)
       await expect(db.query('insert into storage.objects(bucket_id,name) values ($1,$2)', ['employee-hr-documents', path + 'x'])).rejects.toThrow()
     }
+  })
+  it('signale le nettoyage orphelin encore bloqué par la politique de lecture', async () => {
+    await identity(admin,a)
+    const orphan = `company-conventions/${a}/${admin}/30000000-0000-4000-8000-000000000003/orphelin.pdf`
+    await db.query('insert into storage.objects(bucket_id,name) values ($1,$2)', ['employee-hr-documents',orphan])
+    expect((await db.query('delete from storage.objects where name=$1 returning name',[orphan])).rows).toHaveLength(0)
+    await db.exec('reset role')
+    expect((await db.query('select * from storage.objects where name=$1',[orphan])).rows).toHaveLength(1)
+  })
+  it('résiste à une politique permissive préexistante qui autoriserait la lecture', async () => {
+    await identity(admin,b)
+    await db.exec(`set app.legacy = 'yes'`)
+    expect((await db.query('select * from storage.objects where name=$1', [path])).rows).toHaveLength(0)
+    await db.exec(`set app.legacy = 'no'`)
   })
   it('refuse une fiche sans objet ou un chemin d’une autre entreprise', async () => {
     await identity(admin,a)
