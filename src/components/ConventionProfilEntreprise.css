@@ -42,3 +42,11 @@
 .cep-suggestions p { color: var(--charte-douce); font-size: 12px; margin: 7px 0; overflow-wrap: anywhere; }
 .cep-suggestion { padding: 10px 0; border-top: 1px solid var(--charte-bordure); font-size: 13px; }
 .cep-suggestion a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.cep-simulation { margin-top: 18px; padding: 15px; border: 1px solid var(--charte-bordure); border-radius: 9px; background: var(--charte-surface); }
+.cep-simulation summary { font-weight: 700; cursor: pointer; }
+.cep-simulation p { font-size: 12px; color: var(--charte-douce); }
+.cep-simulation-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+.cep-simulation-result { margin-top: 14px; padding: 12px; background: var(--charte-surface2); border: 1px solid var(--charte-bordure); }
+.cep-simulation-result a { color: inherit; text-decoration: underline; }
+.cep summary:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 3px; }
+@media (max-width: 650px) { .cep-simulation-fields { grid-template-columns: 1fr; } }

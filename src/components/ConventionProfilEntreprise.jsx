@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BookOpen, CircleAlert, FileText, Plus, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { sourcesConventions, suggestionsConventions } from '../lib/referentielConventions'
+import ConventionSimulation from './ConventionSimulation'
 import './ConventionProfilEntreprise.css'
 
 const initial = { type: 'catalogue', name: '', model: '', terms: '' }
@@ -67,6 +68,7 @@ export default function ConventionProfilEntreprise({ enterpriseId, countryCode, 
       {countryCode !== 'BJ' && <p>Aucune suggestion documentée disponible pour ce pays pour le moment ; vous pouvez renseigner une convention ou un profil personnalisé.</p>}
       <p>À vérifier : activité réelle, champ du texte, signatures, éventuelle extension, version et période applicables. Une piste sectorielle ne peut pas encore être sélectionnée depuis le catalogue ; utilisez la saisie libre si nécessaire.</p>
     </aside>
+    {countryCode === 'BJ' && <ConventionSimulation />}
     {legacyName && <p className="cep-legacy">Mention existante dans la fiche employeur : <strong>{legacyName}</strong>. Elle reste inchangée et distincte de ce profil.</p>}
     {editing && <div className="cep-editor"><h4>Quel cadre souhaitez-vous renseigner ?</h4><p>Les sources et conditions d’application restent à vérifier.</p>
       <div className="cep-choices">{countryCode === 'BJ' && <label className={type === 'catalogue' ? 'is-selected' : ''}><input type="radio" name="cep-type" checked={type === 'catalogue'} onChange={() => setForm({ ...form, type: 'catalogue' })} /><span><strong>Choisir une convention</strong><small>Convention générale du Bénin · transcription à vérifier</small></span></label>}
