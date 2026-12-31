@@ -35,6 +35,8 @@ describe('ConflitAbsenceModal', () => {
     expect(html).toContain('Maintenir l’absence')
     expect(html).toContain('Annuler l’absence')
     expect(html).toContain('Ignorer le conflit')
+    expect(html).toContain('Choisir une décision')
+    expect(html).toContain('aria-label="Résolution du conflit"')
     expect(html).toContain('id="conflit-absence-note"')
   })
 

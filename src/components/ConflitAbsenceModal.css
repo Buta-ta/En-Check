@@ -1,62 +1,114 @@
+/*
+ * Modale de résolution des conflits d’absence — papier ivoire, encre espresso,
+ * accents argile/ambre et double passage de feutre. La modale est partagée par
+ * Absences et le tableau de bord : seules les classes locales sont ciblées.
+ */
 .conflit-absence-voile {
   position: fixed;
   z-index: 1400;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 16px;
-  background: color-mix(in srgb, var(--charte-barre) 42%, transparent);
+  padding: 24px;
+  background: color-mix(in srgb, var(--charte-espresso) 62%, transparent);
+  color: var(--charte-encre);
+  font-family: var(--charte-police);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.45;
+}
+
+.conflit-absence-voile,
+.conflit-absence-voile *,
+.conflit-absence-voile *::before,
+.conflit-absence-voile *::after {
+  box-sizing: border-box;
 }
 
 .conflit-absence-modal {
   display: flex;
-  width: min(760px, calc(100vw - 32px));
-  max-height: min(94dvh, 820px);
+  width: min(960px, calc(100vw - 48px));
+  max-height: min(calc(100dvh - 48px), 940px);
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--charte-bordure);
+  border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-tuile);
-  background: var(--charte-surface);
+  background: var(--charte-sable);
   color: var(--charte-encre);
   box-shadow: var(--charte-ombre-dure);
+}
+
+.conflit-absence-modal :is(button, textarea) {
+  color: inherit;
+  font: inherit;
 }
 
 .conflit-absence-entete {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: 60px minmax(0, 1fr) 50px;
+  grid-template-columns: 64px minmax(0, 1fr) 48px;
   align-items: center;
-  gap: 16px;
-  padding: 23px 30px;
+  gap: var(--charte-espace-4);
+  padding: var(--charte-espace-5) var(--charte-espace-6);
   border-bottom: 1px solid var(--charte-bordure);
   background: var(--charte-surface);
 }
 
 .conflit-absence-sceau {
   display: grid;
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   place-items: center;
+  border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-tuile);
-  background: color-mix(in srgb, var(--charte-aplat) 13%, var(--charte-surface));
-  color: var(--charte-aplat);
+  background: color-mix(in srgb, var(--charte-alerte) 32%, var(--charte-surface));
+  color: var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
+}
+.conflit-absence-sceau svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 2.3;
 }
 
 .conflit-absence-intro { min-width: 0; }
 .conflit-absence-intro h2 {
+  position: relative;
+  display: table;
+  max-width: 100%;
   margin: 0;
+  padding: 0 0 12px;
   color: var(--charte-encre);
-  font-size: 21px;
+  font-size: var(--charte-taille-titre);
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -.02em;
+  letter-spacing: -.025em;
+}
+.conflit-absence-intro h2::before,
+.conflit-absence-intro h2::after {
+  position: absolute;
+  bottom: 5px;
+  left: 0;
+  height: 4px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-texte);
+  content: '';
+  transform: rotate(-.8deg);
+}
+.conflit-absence-intro h2::before { width: 100%; }
+.conflit-absence-intro h2::after {
+  bottom: 1px;
+  left: 4px;
+  width: calc(100% - 12px);
+  height: 2px;
+  background: var(--charte-aplat);
+  transform: rotate(.55deg);
 }
 .conflit-absence-intro p {
   overflow: hidden;
-  margin: 5px 0 0;
+  margin: 2px 0 0;
   color: var(--charte-douce);
-  font-size: 15px;
+  font-size: var(--charte-taille-corps);
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -64,191 +116,342 @@
 
 .conflit-absence-fermer {
   display: grid;
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   place-items: center;
-  border: 1px solid var(--charte-bordure);
+  border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-tuile);
   background: var(--charte-surface);
-  color: var(--charte-douce);
+  color: var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
   cursor: pointer;
-  transition: color var(--charte-duree) var(--charte-easing), background-color var(--charte-duree) var(--charte-easing);
+  transition: transform var(--charte-duree) var(--charte-easing),
+    background-color var(--charte-duree) var(--charte-easing),
+    box-shadow var(--charte-duree) var(--charte-easing);
 }
-.conflit-absence-fermer:hover { background: var(--charte-surface2); color: var(--charte-encre); }
+.conflit-absence-fermer:hover {
+  transform: translate(-1px, -1px);
+  background: var(--charte-surface2);
+}
 
 .conflit-absence-corps {
   display: grid;
   min-height: 0;
   flex: 1 1 auto;
-  gap: 14px;
+  gap: var(--charte-espace-4);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 26px 30px 30px;
+  padding: var(--charte-espace-5) var(--charte-espace-6) var(--charte-espace-5);
   scrollbar-gutter: stable;
 }
 
 .conflit-absence-contexte {
+  position: relative;
   margin: 0;
-  padding: 15px 18px;
-  border-left: 3px solid var(--charte-aplat);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-carte);
-  background: color-mix(in srgb, var(--charte-aplat) 10%, var(--charte-surface));
-  color: var(--charte-douce);
-  font-size: 14px;
-  line-height: 1.55;
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
 }
+.conflit-absence-contexte::before,
+.conflit-absence-contexte::after {
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: -9px;
+  width: 4px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-texte);
+  content: '';
+  transform: rotate(.65deg);
+}
+.conflit-absence-contexte::after {
+  top: 14px;
+  bottom: 13px;
+  left: -5px;
+  width: 2px;
+  background: var(--charte-aplat);
+  transform: rotate(-.5deg);
+}
+.conflit-absence-contexte h3 {
+  position: relative;
+  display: table;
+  margin: 0 0 var(--charte-espace-2);
+  padding: 0 0 8px;
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.conflit-absence-contexte h3::after {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  left: 0;
+  height: 3px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-texte);
+  content: '';
+  transform: rotate(-.7deg);
+}
+.conflit-absence-contexte p {
+  margin: 0;
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
+}
+.conflit-absence-contexte p strong { font-weight: 700; }
 
 .conflit-absence-faits {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 13px;
+  gap: var(--charte-espace-3);
 }
 .conflit-absence-fait {
   display: flex;
   min-width: 0;
-  min-height: 84px;
+  min-height: 88px;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
-  padding: 14px 16px;
-  border: 1px solid var(--charte-bordure);
-  border-radius: var(--charte-rayon-tuile);
-  background: color-mix(in srgb, var(--charte-surface2) 34%, var(--charte-surface));
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
+  border: var(--charte-trait) solid color-mix(in srgb, var(--charte-encre) 30%, var(--charte-surface));
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--charte-texte) 18%, var(--charte-surface2));
 }
 .conflit-absence-fait > span {
   color: var(--charte-douce);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: .05em;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: .08em;
   text-transform: uppercase;
 }
 .conflit-absence-fait > strong {
   overflow-wrap: anywhere;
   color: var(--charte-encre);
-  font-size: 14px;
+  font-size: var(--charte-taille-titre);
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.35;
+}
+.conflit-absence-fait-motif {
+  border-color: var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
+}
+.conflit-absence-fait-motif > strong {
+  position: relative;
+  display: table;
+  max-width: 100%;
+  padding-bottom: 8px;
+}
+.conflit-absence-fait-motif > strong::before,
+.conflit-absence-fait-motif > strong::after {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  width: calc(100% + 16px);
+  height: 3px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-texte);
+  content: '';
+  transform: rotate(-1deg);
+}
+.conflit-absence-fait-motif > strong::after {
+  bottom: 0;
+  left: 4px;
+  width: calc(100% + 23px);
+  height: 2px;
+  background: var(--charte-aplat);
+  transform: rotate(.65deg);
 }
 .conflit-absence-fait-pointage { grid-column: 1 / -1; }
-.conflit-absence-chargement { display: inline-flex; align-items: center; gap: 8px; }
+.conflit-absence-fait-pointage > strong { font-variant-numeric: tabular-nums; }
+.conflit-absence-chargement { display: inline-flex; align-items: center; gap: var(--charte-espace-2); }
 .conflit-absence-chargement svg { animation: conflit-absence-tourne 900ms linear infinite; }
 @keyframes conflit-absence-tourne { to { transform: rotate(360deg); } }
 
-.conflit-absence-note { display: grid; gap: 8px; }
+.conflit-absence-note { display: grid; gap: var(--charte-espace-2); }
 .conflit-absence-note label {
-  color: var(--charte-douce);
-  font-size: 14px;
-  font-weight: 600;
-}
-.conflit-absence-note label span { font-weight: 400; }
-.conflit-absence-note textarea {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 108px;
-  resize: vertical;
-  padding: 15px 17px;
-  border: 1px solid var(--charte-bordure);
-  border-radius: var(--charte-rayon-tuile);
-  background: color-mix(in srgb, var(--charte-surface2) 30%, var(--charte-surface));
+  position: relative;
+  display: table;
+  max-width: 100%;
+  margin-bottom: 5px;
+  padding-bottom: 8px;
   color: var(--charte-encre);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
 }
-.conflit-absence-note textarea::placeholder { color: var(--charte-douce); opacity: .82; }
-.conflit-absence-note textarea:focus-visible {
-  outline: 2px solid var(--charte-encre);
-  outline-offset: 2px;
+.conflit-absence-note label::before,
+.conflit-absence-note label::after {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  width: min(72%, 172px);
+  height: 3px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-texte);
+  content: '';
+  transform: rotate(-.7deg);
 }
-
-.conflit-absence-decisions { display: grid; gap: 11px; }
-.conflit-absence-decision {
-  display: flex;
-  min-width: 0;
-  min-height: 82px;
-  align-items: center;
-  gap: 15px;
-  padding: 13px 17px;
-  border: 1px solid var(--charte-bordure);
-  border-radius: var(--charte-rayon-tuile);
+.conflit-absence-note label::after {
+  bottom: 0;
+  left: 5px;
+  width: min(65%, 158px);
+  height: 2px;
+  background: var(--charte-aplat);
+  transform: rotate(.6deg);
+}
+.conflit-absence-note label span { color: var(--charte-douce); font-weight: 400; }
+.conflit-absence-note textarea {
+  display: block;
+  width: 100%;
+  min-height: 126px;
+  resize: vertical;
+  padding: var(--charte-espace-4) var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
   background: var(--charte-surface);
-  text-align: left;
-  cursor: pointer;
-  transition: transform var(--charte-duree) var(--charte-easing), box-shadow var(--charte-duree) var(--charte-easing), background-color var(--charte-duree) var(--charte-easing);
-}
-.conflit-absence-decision:hover:not(:disabled) {
-  transform: translateY(-1px);
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
   box-shadow: var(--charte-ombre-dure);
 }
-.conflit-absence-decision:focus-visible {
-  outline: 2px solid var(--charte-encre);
-  outline-offset: 3px;
+.conflit-absence-note textarea::placeholder { color: var(--charte-douce); opacity: 1; }
+.conflit-absence-note textarea:disabled { cursor: wait; }
+
+.conflit-absence-pied {
+  flex: 0 0 auto;
+  padding: var(--charte-espace-4) var(--charte-espace-6) var(--charte-espace-5);
+  border-top: var(--charte-trait) solid var(--charte-encre);
+  background: color-mix(in srgb, var(--charte-surface2) 32%, var(--charte-surface));
+  box-shadow: 0 -3px 0 var(--charte-surface2);
 }
-.conflit-absence-decision:disabled { cursor: wait; opacity: .58; }
+.conflit-absence-pied-entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-3);
+}
+.conflit-absence-pied-entete h3 {
+  margin: 0;
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+}
+.conflit-absence-pied-entete p {
+  margin: 0;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  text-align: right;
+}
+.conflit-absence-decisions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--charte-espace-3);
+}
+.conflit-absence-decision {
+  display: grid;
+  min-width: 0;
+  min-height: 76px;
+  grid-template-columns: 24px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  text-align: left;
+  box-shadow: var(--charte-ombre-dure);
+  cursor: pointer;
+  transition: transform var(--charte-duree) var(--charte-easing),
+    background-color var(--charte-duree) var(--charte-easing),
+    box-shadow var(--charte-duree) var(--charte-easing);
+}
+.conflit-absence-decision:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--charte-surface2);
+}
+.conflit-absence-decision:disabled { cursor: wait; opacity: .62; }
 .conflit-absence-decision > svg:first-child { flex: 0 0 24px; }
-.conflit-absence-decision > svg:last-child { flex: 0 0 19px; }
-.conflit-absence-decision-texte { min-width: 0; flex: 1; }
+.conflit-absence-decision > svg:last-child { flex: 0 0 16px; }
+.conflit-absence-decision-texte { min-width: 0; }
 .conflit-absence-decision-texte strong {
   display: block;
-  font-size: 14px;
+  font-size: var(--charte-taille-corps);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .conflit-absence-decision-texte small {
   display: block;
   margin-top: 4px;
   color: var(--charte-douce);
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.35;
 }
 .conflit-absence-decision-maintenir {
-  border-color: color-mix(in srgb, var(--charte-succes) 28%, var(--charte-bordure));
-  background: color-mix(in srgb, var(--charte-succes) 9%, var(--charte-surface));
-  color: var(--charte-succes);
+  background: color-mix(in srgb, var(--charte-aplat) 13%, var(--charte-surface));
 }
+.conflit-absence-decision-maintenir > svg:first-child { color: var(--charte-aplat); }
 .conflit-absence-decision-annuler {
-  border-color: color-mix(in srgb, var(--charte-texte) 23%, var(--charte-bordure));
-  background: color-mix(in srgb, var(--charte-texte) 7%, var(--charte-surface));
-  color: var(--charte-texte);
+  background: color-mix(in srgb, var(--charte-alerte) 13%, var(--charte-surface));
 }
-.conflit-absence-decision-ignorer {
-  border-color: var(--charte-bordure);
-  background: var(--charte-surface2);
+.conflit-absence-decision-annuler > svg:first-child { color: var(--charte-alerte); }
+.conflit-absence-decision-ignorer { background: var(--charte-surface); }
+.conflit-absence-decision-ignorer > svg:first-child { color: var(--charte-douce); }
+.conflit-absence-en-cours {
+  margin: var(--charte-espace-2) 0 0;
   color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  text-align: center;
 }
-.conflit-absence-en-cours { margin: 0; color: var(--charte-douce); font-size: 12px; text-align: center; }
 
-.conflit-absence-modal :is(button, textarea):focus-visible { outline-offset: 3px; }
+.conflit-absence-modal :is(button, textarea):focus-visible {
+  outline: var(--charte-trait) solid var(--charte-texte);
+  outline-offset: 3px;
+}
 
-@media (max-width: 560px) {
-  .conflit-absence-voile { padding: 8px; }
+@media (max-width: 720px) {
+  .conflit-absence-voile { padding: 12px; }
   .conflit-absence-modal {
-    width: calc(100vw - 16px);
-    max-height: 96dvh;
-    border-radius: var(--charte-rayon-tuile);
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
   }
   .conflit-absence-entete {
-    grid-template-columns: 48px minmax(0, 1fr) 42px;
-    gap: 11px;
-    padding: 16px;
+    grid-template-columns: 52px minmax(0, 1fr) 42px;
+    gap: var(--charte-espace-3);
+    padding: var(--charte-espace-4);
   }
-  .conflit-absence-sceau { width: 48px; height: 48px; }
-  .conflit-absence-intro h2 { font-size: 18px; }
-  .conflit-absence-intro p { font-size: 13px; }
+  .conflit-absence-sceau { width: 52px; height: 52px; }
+  .conflit-absence-sceau svg { width: 26px; height: 26px; }
+  .conflit-absence-intro h2 { font-size: var(--charte-taille-titre); }
+  .conflit-absence-intro p { font-size: var(--charte-taille-corps); }
   .conflit-absence-fermer { width: 42px; height: 42px; }
-  .conflit-absence-corps { gap: 12px; padding: 17px 16px 20px; }
-  .conflit-absence-contexte { padding: 12px 14px; font-size: 13px; }
-  .conflit-absence-faits { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-  .conflit-absence-fait { min-height: 68px; }
+  .conflit-absence-corps { gap: var(--charte-espace-3); padding: var(--charte-espace-4); }
+  .conflit-absence-contexte { padding: var(--charte-espace-3) var(--charte-espace-4); }
+  .conflit-absence-contexte h3 { font-size: var(--charte-taille-titre); }
+  .conflit-absence-contexte p { font-size: var(--charte-taille-corps); }
+  .conflit-absence-faits { gap: var(--charte-espace-3); }
+  .conflit-absence-fait { min-height: 74px; padding: var(--charte-espace-3) var(--charte-espace-4); }
+  .conflit-absence-fait > strong { font-size: var(--charte-taille-corps); }
+  .conflit-absence-note textarea { min-height: 112px; }
+  .conflit-absence-pied { padding: var(--charte-espace-3) var(--charte-espace-4) var(--charte-espace-4); }
+  .conflit-absence-pied-entete { align-items: flex-start; flex-direction: column; gap: var(--charte-espace-1); }
+  .conflit-absence-pied-entete p { text-align: left; }
+  .conflit-absence-decisions { grid-template-columns: minmax(0, 1fr); gap: var(--charte-espace-2); }
+  .conflit-absence-decision { min-height: 64px; padding: var(--charte-espace-2) var(--charte-espace-3); }
+}
+
+@media (max-width: 560px) {
+  .conflit-absence-faits { grid-template-columns: minmax(0, 1fr); }
   .conflit-absence-fait-pointage { grid-column: auto; }
-  .conflit-absence-note textarea { min-height: 96px; }
-  .conflit-absence-decision { min-height: 76px; gap: 11px; padding: 12px; }
-  .conflit-absence-decision-texte strong { font-size: 13px; }
-  .conflit-absence-decision-texte small { font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .conflit-absence-decision,
-  .conflit-absence-fermer,
-  .conflit-absence-chargement svg { animation: none; transition: none; }
+  .conflit-absence-fermer { transition: none; }
+  .conflit-absence-chargement svg { animation: none; }
 }
