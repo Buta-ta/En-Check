@@ -262,3 +262,64 @@
   .ech-champs li { flex-direction: column; }
   .ech-transition { text-align: left; }
 }
+
+/* Recherche dans l'historique — brut adouci, double feutre (ombre dure 3 px puis 6 px). */
+.ech-recherche-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 6px;
+}
+
+.ech-recherche {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  max-width: 340px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: 3px 3px 0 0 var(--charte-encre), 6px 6px 0 0 var(--charte-aplat);
+}
+
+.ech-recherche:focus-within {
+  outline: 2px solid var(--charte-aplat);
+  outline-offset: 3px;
+}
+
+.ech-recherche input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--charte-encre);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.ech-recherche input::placeholder {
+  color: var(--charte-aplat);
+  opacity: 1;
+}
+
+.ech-recherche-compte {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--charte-aplat);
+}
+
+.ech-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

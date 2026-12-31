@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { History, X, RefreshCw } from 'lucide-react'
+import { History, X, RefreshCw, Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { formaterDateHeureLocale } from '../utils/timezoneUtils'
 import './EmployeeChangeHistoryModal.css'
@@ -52,6 +52,42 @@ function afficherValeur(value, sensitive) {
   return String(value)
 }
 
+/* Ce que l'on lit à l'écran pour un champ modifié. L'affichage et la recherche
+   partagent ce texte : on ne trouve que ce qui est visible (une valeur masquée
+   ou un code PIN ne se cherche pas). */
+function transitionPour(field, values) {
+  if (field === 'manager_employee_id') return 'Responsable principal modifié'
+  if (field === 'responsabilites_secondaires') return 'Rattachements complémentaires mis à jour'
+  if (field === 'pin_hash') return 'Code mis à jour — sa valeur n’est jamais affichée ici'
+  if (values?.sensitive || values?.before === '[masqué]' || values?.after === '[masqué]') {
+    return 'Donnée modifiée — valeur masquée pour protéger votre confidentialité'
+  }
+  return `${afficherValeur(values?.before)} → ${afficherValeur(values?.after)}`
+}
+
+function libelleChamp(field) {
+  return LIBELLES_CHAMPS[field] || field.replaceAll('_', ' ')
+}
+
+/* Texte cherchable d'une entrée : action, date, auteur, champs et transitions affichés. */
+function texteCherchable(evenement, fuseau) {
+  const champs = Object.entries(evenement.changed_fields || {})
+    .map(([field, values]) => `${libelleChamp(field)} ${transitionPour(field, values)}`)
+  return [
+    LIBELLES_ACTIONS[evenement.action] || 'Fiche modifiée',
+    formaterDateHeureLocale(evenement.occurred_at, fuseau),
+    evenement.actor_label || 'Système',
+    ...champs,
+  ].join(' ')
+}
+
+function normaliser(texte) {
+  return String(texte || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
 function HistoriqueEntree({ evenement, fuseau }) {
   const changements = Object.entries(evenement.changed_fields || {})
   return (
@@ -67,22 +103,8 @@ function HistoriqueEntree({ evenement, fuseau }) {
         <ul className="ech-champs">
           {changements.map(([field, values]) => (
             <li key={field}>
-              <span>{LIBELLES_CHAMPS[field] || field.replaceAll('_', ' ')}</span>
-              <span className="ech-transition">
-                {field === 'manager_employee_id'
-                  ? 'Responsable principal modifié'
-                  : field === 'responsabilites_secondaires'
-                    ? 'Rattachements complémentaires mis à jour'
-                    : field === 'pin_hash'
-                      ? 'Code mis à jour — sa valeur n’est jamais affichée ici'
-                      : values?.sensitive || values?.before === '[masqué]' || values?.after === '[masqué]'
-                        ? 'Donnée modifiée — valeur masquée pour protéger votre confidentialité'
-                        : <>
-                          {afficherValeur(values?.before)}
-                          <span aria-hidden="true"> → </span>
-                          {afficherValeur(values?.after)}
-                        </>}
-              </span>
+              <span>{libelleChamp(field)}</span>
+              <span className="ech-transition">{transitionPour(field, values)}</span>
             </li>
           ))}
         </ul>
@@ -95,6 +117,7 @@ export default function EmployeeChangeHistoryModal({ employeeId, timezone, refre
   const [ouvert, setOuvert] = useState(false)
   const [result, setResult] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [recherche, setRecherche] = useState('')
 
   useEffect(() => {
     if (!employeeId || !ouvert) return undefined
@@ -122,7 +145,11 @@ export default function EmployeeChangeHistoryModal({ employeeId, timezone, refre
     && result?.reloadKey === reloadKey
   const loading = Boolean(employeeId) && ouvert && !currentResult
   const error = currentResult && result.error
-  const events = currentResult && !error ? result.events : []
+  const toutes = currentResult && !error ? result.events : []
+  const requete = normaliser(recherche.trim())
+  const events = requete
+    ? toutes.filter((e) => normaliser(texteCherchable(e, timezone)).includes(requete))
+    : toutes
 
   const surTouche = (evenement) => {
     if (evenement.key === 'Escape') setOuvert(false)
@@ -141,7 +168,7 @@ export default function EmployeeChangeHistoryModal({ employeeId, timezone, refre
       <button
         type="button"
         className="ech-bouton-ouverture"
-        onClick={() => { setReloadKey((v) => v + 1); setOuvert(true) }}
+        onClick={() => { setReloadKey((v) => v + 1); setRecherche(''); setOuvert(true) }}
         aria-label={titreOuverture}
       >
         <History size={15} aria-hidden="true" />
@@ -176,6 +203,26 @@ export default function EmployeeChangeHistoryModal({ employeeId, timezone, refre
               </button>
             </header>
 
+            {!loading && !error && toutes.length > 0 && (
+              <div className="ech-recherche-zone">
+                <label className="ech-recherche">
+                  <Search size={15} aria-hidden="true" />
+                  <span className="ech-sr-only">Rechercher dans l’historique</span>
+                  <input
+                    type="search"
+                    value={recherche}
+                    onChange={(e) => setRecherche(e.target.value)}
+                    placeholder="Rechercher : nom, date, champ…"
+                    autoComplete="off"
+                  />
+                </label>
+                {requete && (
+                  <span className="ech-recherche-compte" role="status">
+                    {events.length} sur {toutes.length}
+                  </span>
+                )}
+              </div>
+            )}
             {loading && (
               <p className="ech-vide" role="status">Chargement de l’historique…</p>
             )}
@@ -184,8 +231,11 @@ export default function EmployeeChangeHistoryModal({ employeeId, timezone, refre
                 Historique momentanément indisponible. Réessayez dans un instant.
               </p>
             )}
-            {!loading && !error && events.length === 0 && (
+            {!loading && !error && toutes.length === 0 && (
               <p className="ech-vide">Aucun changement n’a encore été journalisé pour cette fiche.</p>
+            )}
+            {!loading && !error && toutes.length > 0 && events.length === 0 && (
+              <p className="ech-vide">Aucune entrée ne correspond à « {recherche.trim()} ».</p>
             )}
             {!loading && !error && events.length > 0 && (
               <ol className="ech-liste">
