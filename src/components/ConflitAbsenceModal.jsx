@@ -169,16 +169,20 @@ export default function ConflitAbsenceModal({
         </header>
 
         <div className="conflit-absence-corps">
-          <p className="conflit-absence-contexte" id={`${idPrefix}-explication`}>
-            Une présence a été pointée pendant une absence déclarée. Rien n’est modifié avant votre choix ; le pointage reste conservé.
-          </p>
+          <div className="conflit-absence-contexte" id={`${idPrefix}-explication`}>
+            <h3>Conflit détecté</h3>
+            <p>
+              Une présence a été pointée pendant une absence déclarée.{' '}
+              <strong>Rien n’est modifié avant votre choix ; le pointage reste conservé.</strong>
+            </p>
+          </div>
 
-          <div className="conflit-absence-faits">
-            <div className="conflit-absence-fait">
+          <div className="conflit-absence-faits" role="group" aria-label="Faits liés au conflit">
+            <div className="conflit-absence-fait conflit-absence-fait-motif">
               <span>Motif d’absence</span>
               <strong>{motif}</strong>
             </div>
-            <div className="conflit-absence-fait">
+            <div className="conflit-absence-fait conflit-absence-fait-periode">
               <span>Période</span>
               <strong>{periode}</strong>
             </div>
@@ -202,10 +206,17 @@ export default function ConflitAbsenceModal({
               onChange={(event) => onNoteChange?.(event.target.value)}
               placeholder="Ajouter un contexte pour le suivi…"
               rows={3}
+              disabled={resolving}
             />
           </div>
+        </div>
 
-          <div className="conflit-absence-decisions" aria-label="Choisir une décision">
+        <footer className="conflit-absence-pied" aria-label="Résolution du conflit">
+          <div className="conflit-absence-pied-entete">
+            <h3>Choisir une décision</h3>
+            <p>Votre choix sera conservé dans l’historique du conflit.</p>
+          </div>
+          <div className="conflit-absence-decisions" role="group" aria-label="Choisir une décision">
             {DECISIONS.map(({ action, className, icon: Icon, title, subtitle }) => (
               <button
                 key={action}
@@ -225,7 +236,7 @@ export default function ConflitAbsenceModal({
             ))}
           </div>
           {resolving && <p className="conflit-absence-en-cours" role="status">Enregistrement de la décision…</p>}
-        </div>
+        </footer>
       </section>
     </div>
   )
