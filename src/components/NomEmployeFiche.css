@@ -1,0 +1,30 @@
+/* Nom d'employé cliquable — brut adouci : contour encre, ombre dure, pas de flou. */
+.nom-employe-fiche {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 6px;
+  border: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  border-radius: var(--charte-rayon-champ, 6px);
+  background: var(--charte-surface, #FBF4E9);
+  color: var(--charte-encre, #2A1708);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 0 var(--charte-encre, #2A1708);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.nom-employe-fiche:hover {
+  background: var(--charte-surface2, #EADCC7);
+}
+
+.nom-employe-fiche:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 0 var(--charte-encre, #2A1708);
+}
+
+.nom-employe-fiche:focus-visible {
+  outline: 2px solid var(--charte-aplat, #A26537);
+  outline-offset: 3px;
+}

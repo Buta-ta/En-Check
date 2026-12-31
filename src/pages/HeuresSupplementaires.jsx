@@ -23,6 +23,7 @@ import { useNavigate } from 'react-router-dom'
     que pour BRANCHER la commande de la barre, jamais pour habiller la page : la
     page ne pose ni `data-theme`, ni classe, ni écriture de localStorage. */
 import CoqueAdmin from '../components/coque/CoqueAdmin'
+import FicheEmployeModal from '../components/FicheEmployeModal'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useTheme } from '../contexts/ThemeContext'
@@ -115,6 +116,7 @@ export default function HeuresSupplementaires() {
   const { darkMode, toggleTheme } = useTheme()
   const [loadError, setLoadError] = useState('')
   const [admin, setAdmin] = useState(null)
+  const [ficheEmploye, setFicheEmploye] = useState(null)
   const [entreprises, setEntreprises] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
@@ -1565,6 +1567,7 @@ export default function HeuresSupplementaires() {
 
             <OvertimeDashboard
               rows={overtimeData}
+              surOuvrirFiche={(employee) => setFicheEmploye({ employee })}
               dates={dates}
               constatComplementaires={constatComplementaires}
               dureesAnnuelles={dureesAnnuelles}
@@ -2138,6 +2141,14 @@ export default function HeuresSupplementaires() {
             </button>
           </div>
         </OvertimeRulesDrawer>
+      )}
+      {ficheEmploye && (
+        <FicheEmployeModal
+          employee={ficheEmploye.employee}
+          canEdit={Boolean(admin)}
+          onClose={() => setFicheEmploye(null)}
+          onSaved={loadOvertimeData}
+        />
       )}
     </div>
     </CoqueAdmin>
