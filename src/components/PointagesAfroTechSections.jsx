@@ -69,6 +69,7 @@ import {
   getHeuresMinutesLocales,
 } from '../utils/timezoneUtils'
 import '../pages/PointagesAfroTech.css'
+import NomEmployeFiche from './NomEmployeFiche'
 
 function lundiIso(dateStr) {
   const date = new Date(`${dateStr}T00:00:00Z`)
@@ -210,7 +211,7 @@ function PointageInlineMap({ gps, attendances = [], employeeName = 'Employé' })
   )
 }
 
-export function PointagesCulturalHero({ voyant, formattedDate, companyName, displayPointage, displayMode = 'live', onBack, isCurrentDay = true }) {
+export function PointagesCulturalHero({ voyant, formattedDate, companyName, displayPointage, displayMode = 'live', onBack, isCurrentDay = true, onOpenEmployeeFiche = null }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 15000)
@@ -291,7 +292,14 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, disp
             <div className="pointages-live-content">
               {photo ? <img className="pointages-live-avatar" src={photo} alt="" /> : <span className="pointages-live-avatar is-initials" aria-hidden="true">{initials || <UserCheck size={17} />}</span>}
               <div className="pointages-live-person">
-                <strong>{employee.first_name} {employee.last_name}</strong>
+                <strong>
+                  <NomEmployeFiche
+                    employee={employee}
+                    surOuvrir={onOpenEmployeeFiche && displayPointage ? () => onOpenEmployeeFiche(displayPointage) : null}
+                  >
+                    {`${employee.first_name} ${employee.last_name}`}
+                  </NomEmployeFiche>
+                </strong>
                 <span>{employeeStatus}</span>
               </div>
               <div className="pointages-live-amount">
@@ -967,7 +975,14 @@ export function PointagesPassportGrid({
                   )}
                 </div>
                 <div className="pointages-passport-identity">
-                  <strong>{p.employee?.first_name} {p.employee?.last_name}</strong>
+                  <strong>
+                    <NomEmployeFiche
+                      employee={p.employee}
+                      surOuvrir={onOpenEmployeeFiche ? () => onOpenEmployeeFiche(p) : null}
+                    >
+                      {`${p.employee?.first_name || ''} ${p.employee?.last_name || ''}`.trim()}
+                    </NomEmployeFiche>
+                  </strong>
                   <span>{p.employee?.matricule}{p.employee?.position ? ` · ${p.employee.position}` : ' · Équipe'}</span>
                 </div>
                 <div className="pointages-duration-explain" onClick={(event) => event.stopPropagation()}>

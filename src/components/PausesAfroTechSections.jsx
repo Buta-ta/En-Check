@@ -37,6 +37,7 @@ import {
 import { formaterHeureLocale, getHeuresMinutesLocales, jourLocal } from '../utils/timezoneUtils'
 import '../pages/PointagesAfroTech.css'
 import './PausesHero.css'
+import NomEmployeFiche from './NomEmployeFiche'
 
 function useLiveNowMs(providedNowMs) {
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -1703,7 +1704,14 @@ export function PausesCollaborateursSection({
                           )}
                         </div>
                         <div>
-                          <strong className="pauses-v2-emp-name">{p.employe || 'Collaborateur'}</strong>
+                          <strong className="pauses-v2-emp-name">
+                            <NomEmployeFiche
+                              employee={empObj}
+                              surOuvrir={empObj && onOpenEmployeeFiche ? onOpenEmployeeFiche : null}
+                            >
+                              {p.employe || 'Collaborateur'}
+                            </NomEmployeFiche>
+                          </strong>
                           <span className="pauses-v2-emp-mat">
                             {p.matricule ? `#${p.matricule}` : 'Collaborateur'}
                           </span>

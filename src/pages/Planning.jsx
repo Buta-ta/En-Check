@@ -133,6 +133,9 @@ import "../components/planning/ProtectionPlanning.css";
 // thème le 22/11 EN PROMETTANT que le rail les fait ; le rail, ici, n'avait
 // jamais été branché. Il l'est à la même adresse que sur la page Employés.
 import CoqueAdmin from "../components/coque/CoqueAdmin";
+import FicheEmployeModal from "../components/FicheEmployeModal";
+import NomEmployeFiche from "../components/NomEmployeFiche";
+import { chargerEmployeComplet } from "../services/employeComplet";
 import SidebarUnique from "../components/SidebarUnique";
 import { sectionsNavAdmin } from "../components/coque/sectionsNavAdmin";
 
@@ -453,6 +456,15 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const navigate = useNavigate();
 
   const [admin, setAdmin] = useState(null);
+  const [ficheEmploye, setFicheEmploye] = useState(null);
+  const ouvrirFicheEmploye = async (employe) => {
+    try {
+      const complet = await chargerEmployeComplet(employe?.id);
+      if (complet) setFicheEmploye({ employee: complet });
+    } catch (erreur) {
+      console.error("[planning] fiche employé impossible", erreur);
+    }
+  };
   const peutGererReglesPlanning = admin?.role === 'admin' || admin?.role === 'super_admin';
   const entrepriseVoyant = admin?.role === 'super_admin' ? admin?.selectedEnterprise?.id : (admin?.selectedEnterprise?.id || admin?.enterprise_id);
   const voyantPlanning = useVoyantCloche(admin, entrepriseVoyant, 'planning');
@@ -5400,7 +5412,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
                                         <div className="sk-emp-info">
                                           <div className="sk-emp-name">
-                                            {emp.first_name} {emp.last_name}
+                                            <NomEmployeFiche employee={emp} surOuvrir={ouvrirFicheEmploye} />
                                             <RetirementAlertBadge employee={emp} alert={alertesRetraite.get(emp.id)} />
                                           </div>
                                           <div className="sk-emp-hours-row">
@@ -6133,7 +6145,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                         )}
                         <div className="sk-day-emp-meta">
                           <strong>
-                            {emp.first_name} {emp.last_name}
+                            <NomEmployeFiche employee={emp} surOuvrir={ouvrirFicheEmploye} />
                           </strong>
                           <span>{emp.matricule || emp.position || "—"}</span>
                           {shift?.holiday && (
@@ -6523,7 +6535,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                             />
                             <PlanningProtectionBadge compact={r.protection?.etat === 'verrouillee'} protection={r.protection} onActivate={() => ouvrirLaCaseDuJour(r.emp, cell.date, cellDayNum, r.shift, cell.day)} />
                             <span className="sk-mois-nom">
-                              {r.emp.first_name} {r.emp.last_name}
+                              <NomEmployeFiche employee={r.emp} surOuvrir={ouvrirFicheEmploye} />
                             </span>
                             {titrePourCarte(r.emp.id, cell.date) && (
                               <strong className={`sk-mois-titre-carte${protectionBloquante ? ' sk-protection-strike' : ''}`} data-titre-carte={titrePourCarte(r.emp.id, cell.date)}>
@@ -8137,6 +8149,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             </div>
           </div>
         </div>
+      )}
+      {ficheEmploye && (
+        <FicheEmployeModal
+          employee={ficheEmploye.employee}
+          canEdit={Boolean(admin)}
+          onClose={() => setFicheEmploye(null)}
+        />
       )}
     </div>
     </CoqueAdmin>
