@@ -271,6 +271,7 @@ export default function FicheEmployeModal({
     marital_status: employee?.marital_status || '',
     dependents_count: employee?.dependents_count ?? 0,
     national_id_number: employee?.national_id_number || '',
+    adresse_postale: employee?.adresse_postale || '',
     hire_date:
       employee?.hire_date ||
       (isCreate ? new Date().toISOString().split('T')[0] : ''),
@@ -539,6 +540,7 @@ export default function FicheEmployeModal({
           marital_status: data.marital_status || '',
           dependents_count: data.dependents_count ?? 0,
           national_id_number: data.national_id_number || '',
+          adresse_postale: data.adresse_postale || '',
           hire_date: data.hire_date || '',
           contract_type: data.contract_type || '',
           contract_end_date: data.contract_end_date || '',
@@ -989,6 +991,7 @@ export default function FicheEmployeModal({
 
       /* ═══ PAYLOAD BÉNIN — colonnes légales BJ (peuvent ne pas exister en base) ══════════ */
       const beninPayload = {
+        adresse_postale: formData.adresse_postale.trim() || null,
         lieu_travail: formData.lieu_travail.trim() || null,
         primes_avantages: formData.primes_avantages.trim() || null,
         // Anciennes valeurs de paiement conservées en lecture seule ; ne pas
@@ -2211,6 +2214,22 @@ export default function FicheEmployeModal({
                           onChange={(e) => setFormData({ ...formData, date_depart_effectif: e.target.value })}
                         />
                         <small>À renseigner seulement après le départ réel, distinct de la fin de contrat prévue.</small>
+                      </div>
+
+                      <div className="fiche-v2-field is-full">
+                        <label htmlFor="bj-adresse-salarie">
+                          <MapPin size={13} strokeWidth={2} /> Adresse personnelle du salarié
+                        </label>
+                        <textarea
+                          id="bj-adresse-salarie"
+                          rows={2}
+                          maxLength={500}
+                          disabled={!effectiveCanEdit}
+                          value={formData.adresse_postale}
+                          onChange={(e) => setFormData({ ...formData, adresse_postale: e.target.value })}
+                          placeholder="Adresse de résidence du salarié"
+                        />
+                        <small>Distincte du lieu de travail ; reprise dans le brouillon de contrat.</small>
                       </div>
 
                       <div className="fiche-v2-field">

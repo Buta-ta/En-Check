@@ -399,3 +399,31 @@
     transition: none;
   }
 }
+/* Édition du brouillon inspirée des rubriques du modèle ADPME. */
+.contrat-controle-informatif { padding: var(--charte-espace-3); border-left: 4px solid var(--charte-attention); background: var(--charte-surface2); font-size: var(--charte-taille-micro); }
+.contrat-controle-informatif p { margin: var(--charte-espace-1) 0 0; color: var(--charte-douce); }
+
+.contrat-editeur {
+  padding: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface2);
+}
+.contrat-editeur h3 { margin: 0 0 var(--charte-espace-1); font-size: var(--charte-taille-sous-titre); }
+.contrat-editeur > p, .contrat-brouillon-note { margin: 0 0 var(--charte-espace-3); color: var(--charte-douce); font-size: var(--charte-taille-micro); }
+.contrat-editeur-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--charte-espace-3); }
+.contrat-editeur-grille label { display: flex; flex-direction: column; gap: var(--charte-espace-1); min-width: 0; font-size: var(--charte-taille-micro); font-weight: 700; }
+.contrat-editeur-grille label.is-full { grid-column: 1 / -1; }
+.contrat-editeur-grille :is(input, select, textarea) {
+  width: 100%; min-width: 0; min-height: 38px; padding: 7px 9px;
+  border: 1px solid var(--charte-bordure); border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface); color: var(--charte-encre); font: inherit;
+}
+.contrat-editeur-grille textarea { resize: vertical; }
+.contrat-brouillon-avertissement { margin: 0 0 var(--charte-espace-4); padding: var(--charte-espace-2); border: 1px dashed var(--charte-bordure); color: var(--charte-douce); font-family: var(--charte-mono); font-size: var(--charte-taille-micro); font-weight: 700; text-align: center; }
+.contrat-brouillon-note { margin: 0; }
+.contrat-modal :is(input, select, textarea, button):focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 2px; }
+@media (max-width: 620px) {
+  .contrat-editeur-grille { grid-template-columns: minmax(0, 1fr); }
+  .contrat-editeur-grille label.is-full { grid-column: auto; }
+}
