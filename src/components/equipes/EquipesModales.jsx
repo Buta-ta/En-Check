@@ -45,6 +45,8 @@ import { Users, Plus, Search, Edit3, Trash2, UserPlus, UserMinus, Crown, X, Chec
 import toast from 'react-hot-toast'
 
 import './EquipesModales.css'
+import NomEmployeFiche from '../NomEmployeFiche'
+import useFicheEmploye from '../../hooks/useFicheEmploye'
 
 /* LA PALETTE FEUTRE — dix encres de marqueur, les mêmes que dans l'onglet
    Tâches (`TachesModales.jsx`). Elles remplacent les dix teintes terreuses de
@@ -164,6 +166,7 @@ export function TeamModal({ isOpen, onClose, team, employees, onSave, loading })
 /* ═══════════════ COMPOSER LES MEMBRES ═══════════════ */
 
 export function MembersModal({ isOpen, onClose, team, availableEmployees, onAddMembers, onRemoveMember, loading }) {
+  const { ouvrir: ouvrirFiche, modale: modaleFiche } = useFicheEmploye()
   const [sel, setSel] = useState([])
   const [search, setSearch] = useState('')
   useEffect(() => { if (isOpen) { setSel([]); setSearch('') } }, [isOpen])
@@ -186,13 +189,14 @@ export function MembersModal({ isOpen, onClose, team, availableEmployees, onAddM
           {team.members?.length > 0 && (
             <div className="eqm-champ">
               <span className="eqm-etiquette"><Users size={11} /> Actuels ({team.members.length})</span>
+              {modaleFiche}
               <div className="eqm-pile">
                 {team.members.map(m => {
                   const chef = m.employee?.id === team.leader_employee_id
                   return (
                     <span className="eqm-jeton" key={m.id}>
                       <EmployeeAvatar employee={m.employee} size={18} isLeader={chef} />
-                      <span>{m.employee?.first_name} {m.employee?.last_name}</span>
+                      <span><NomEmployeFiche employee={m.employee} surOuvrir={ouvrirFiche} /></span>
                       {!chef && (
                         <button type="button" className="eqm-retirer" onClick={() => onRemoveMember(m.employee?.id)} disabled={loading} aria-label={`Retirer ${m.employee?.first_name} ${m.employee?.last_name} de l’équipe`}>
                           <X size={9} />
