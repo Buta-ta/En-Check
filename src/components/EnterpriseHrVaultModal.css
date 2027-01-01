@@ -311,3 +311,43 @@
 .hrv-modal .ehr-legal-source a { color: var(--charte-texte); }
 
 .hrv-review-note textarea::placeholder { color: var(--charte-douce); opacity: 1; }
+
+/* Maquettes sélectionnées : cadre compact, double-feutre et contenu dense. */
+.hrv-modal--vault { width: min(1040px, 100%); }
+.hrv-modal--vault .hrv-header { padding: 18px 22px 12px; }
+.hrv-modal--vault .hrv-tabs { padding: 0 22px; gap: 24px; }
+.hrv-modal--vault .hrv-tabs [role="tab"] { padding: 9px 4px; }
+.hrv-modal--vault .hrv-scroll { padding: 16px 22px 20px; }
+.hrv-modal--vault .hrv-vault-heading { margin-bottom: 14px; }
+.hrv-modal--vault .hrv-vault-heading h3 { font-size: 19px; }
+.hrv-modal--vault .hrv-vault-layout { grid-template-columns: 176px minmax(0, 1fr); gap: 14px; }
+.hrv-modal--vault .hrv-folder-nav { padding-right: 10px; }
+.hrv-modal--vault .hrv-folder-nav button { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
+.hrv-modal--vault .hrv-register-filters { gap: 8px; padding: 10px; }
+.hrv-modal--vault .hrv-bulk-toolbar { padding: 6px 10px; }
+.hrv-modal--vault .hrv-document-table { font-size: 12px; }
+.hrv-modal--vault .hrv-document-table th { padding: 7px 8px; }
+.hrv-modal--vault .hrv-document-table td { padding: 10px 8px; }
+.hrv-modal--vault .hrv-file-name svg { width: 17px; height: 17px; }
+.hrv-modal--vault .hrv-pagination { padding: 9px 10px; }
+.hrv-modal--conventions { width: min(920px, 100%); }
+.hrv-modal--conventions .hrv-header { padding: 18px 22px 12px; }
+.hrv-modal--conventions .hrv-tabs { padding: 0 22px; }
+.hrv-modal--conventions .hrv-scroll { padding: 16px 22px 20px; }
+.hrv-modal--conventions .cc-heading { margin-bottom: 12px; }
+.hrv-modal--conventions .cc-heading h3 { font-size: 19px; }
+.hrv-modal--conventions .cc-notice { padding: 9px 11px; margin-bottom: 14px; }
+.hrv-modal--conventions .cc-document-main { padding: 12px; }
+.hrv-modal--conventions .cc-file-icon { width: 36px; height: 36px; }
+.hrv-modal--conventions .cc-review { padding: 8px 12px; }
+.hrv-modal--conventions .cc-retention { margin-top: 12px; }
+@media (max-width: 760px) {
+  .hrv-modal--vault .hrv-header, .hrv-modal--conventions .hrv-header { padding: 14px 16px 10px; }
+  .hrv-modal--vault .hrv-tabs, .hrv-modal--conventions .hrv-tabs { padding: 0 16px; }
+  .hrv-modal--vault .hrv-scroll, .hrv-modal--conventions .hrv-scroll { padding: 14px 16px 16px; }
+  .hrv-modal--vault .hrv-vault-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .hrv-modal--vault .hrv-folder-nav { gap: 2px; }
+  .hrv-modal--vault .hrv-folder-nav button { font-size: 12px; }
+}
