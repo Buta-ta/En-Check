@@ -1,7 +1,7 @@
 // Le planning réel d'un employé sur la semaine en cours, dans la barre intelligente.
-// Il se relit tout seul : les horaires publiés arrivent en temps réel (canal), les
-// absences, exceptions datées et jours fériés — non publiés en temps réel — sont
-// relus toutes les 20 secondes tant que la carte est affichée.
+// Il se relit tout seul : horaires et absences arrivent en temps réel (canal) ; les
+// exceptions datées et jours fériés, non publiés en temps réel, sont relus toutes
+// les 20 secondes tant que la carte est affichée.
 import { useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { chargerPlanningEmployeSemaine } from '../../../services/planningEmployeSemaine'
@@ -44,6 +44,7 @@ export default function PlanningSemaineCard({ result, isSelected, onClick }) {
     let canal = supabase
       .channel(`planning-semaine-${employeId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'employee_schedules', filter: `employee_id=eq.${employeId}` }, relancer)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'absences', filter: `employee_id=eq.${employeId}` }, relancer)
     if (entrepriseId) {
       canal = canal.on('postgres_changes', { event: '*', schema: 'public', table: 'work_schedules', filter: `enterprise_id=eq.${entrepriseId}` }, relancer)
     }
