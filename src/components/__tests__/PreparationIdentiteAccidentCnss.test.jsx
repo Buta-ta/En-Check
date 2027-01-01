@@ -45,7 +45,21 @@ describe('Lecture des identités pour la déclaration CNSS', () => {
     expect(host.textContent).toContain('001')
     expect(host.textContent).toContain('à confirmer')
     expect(host.textContent).toContain('Non renseigné dans la fiche')
-    expect(host.textContent).toContain('ne modifient pas le formulaire CNSS')
+    expect(host.textContent).toContain('Vérifiez les champs préremplis')
+    expect(host.textContent).toContain('Télécharger le PDF CNSS')
+  })
+
+  it('préremplit les champs et permet une correction pour la déclaration', async () => {
+    await render()
+    await vi.waitFor(() => expect(host.querySelector('input')?.value).toBe('Ensemble'))
+    const champ = [...host.querySelectorAll('label')].find(label => label.textContent.startsWith('Employeur')).querySelector('input')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(champ, 'Autre nom')
+      champ.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(champ.value).toBe('Autre nom')
+    expect(host.textContent).toContain('Employeur : Autre nom [saisi pour cette déclaration]')
+    expect(entreprise.name).toBe('Ensemble')
   })
 
   it('ne lit aucune fiche si le droit est refusé', async () => {

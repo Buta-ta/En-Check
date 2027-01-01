@@ -102,6 +102,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
   const [formulaireOuvert, setFormulaireOuvert] = useState(ouvrirFormulaire)
   const [enregistrement, setEnregistrement] = useState(false)
   const [demarche, setDemarche] = useState(null)
+  const [declarationCnss, setDeclarationCnss] = useState(null)
   const [dateDemarche, setDateDemarche] = useState('')
   const [arret, setArret] = useState(null)
   const [datesArret, setDatesArret] = useState({ debut: '', fin: '' })
@@ -456,9 +457,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
                   return personne ? `${personne.last_name || ''} ${personne.first_name || ''}`.trim() : 'à choisir'
                 })()}</strong>. La date et les faits ci-dessous seront conservés dans le registre après enregistrement.</p>
                 <PreparationIdentiteAccidentCnss entrepriseId={entrepriseId} employeeId={salaries.some(s => s.id === form.employee_id && s.is_active === true) ? form.employee_id : null} accident={{ ...form, debut_arret: datesInitiales.debut, fin_arret: datesInitiales.fin }} />
-                <p>Le modèle CNSS demande aussi des informations qui ne sont pas encore toutes recueillies ici : identification complète, lieu et lésions, témoins et tiers, salaire de référence et signature. Complétez le formulaire officiel séparément.</p>
-                <a href="https://cnss.bj/wp-content/uploads/2019/11/AT_d%C3%A9claration_AT.pdf" target="_blank" rel="noopener noreferrer">Ouvrir le formulaire officiel CNSS (nouvel onglet) ↗</a>
-                <p>Cette saisie ne remplit ni n’envoie le formulaire CNSS.</p>
+                <a href={`${import.meta.env.BASE_URL}documents-cnss/declaration-accident-travail-bj.pdf`} target="_blank" rel="noopener noreferrer">Voir le modèle CNSS vierge ↗</a>
               </section>
             )}
             <form className="acc-form acc-modal-form" onSubmit={enregistrer}>
@@ -611,6 +610,15 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
           </ModaleAccident>
         )}
 
+        {declarationCnss && codePays === 'BJ' && donneesEntrepriseId === entrepriseId && (
+          <ModaleAccident titre="Préparer le PDF CNSS" idTitre="acc-pdf-cnss-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} onClose={() => setDeclarationCnss(null)}>
+            <div className="acc-cnss-reperes">
+              <p>Les modifications ci-dessous concernent le PDF, pas le registre.</p>
+              <PreparationIdentiteAccidentCnss entrepriseId={entrepriseId} employeeId={declarationCnss.employee_id} accident={declarationCnss} />
+            </div>
+          </ModaleAccident>
+        )}
+
         {demarche && donneesEntrepriseId === entrepriseId && (
           <ModaleAccident titre="Renseigner une démarche" idTitre="demarche-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} compacte onClose={() => setDemarche(null)}>
             <div className="acc-modal-identite"><div className="acc-avatar"><UserRound size={34} /></div><div><strong>{(() => { const personne = salaries.find(s => s.id === demarche.accident?.employee_id); return personne ? `${personne.first_name} ${personne.last_name}` : 'Salarié concerné' })()}</strong><span>Accident survenu le {new Date(demarche.accident.survenu_le).toLocaleString('fr-FR')}</span><span>Statut : <b className="acc-modal-statut">À renseigner</b></span></div></div>
@@ -650,6 +658,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
                       accident {l.survenu_le ? new Date(l.survenu_le).toLocaleString('fr-FR') : 'sans date'}
                     </span>
                     <PastilleEtat etat={l.etat} />
+                    {codePays === 'BJ' && <button type="button" className="acc-btn-mini" onClick={() => setDeclarationCnss(accidents.find(a => a.id === l.id))}>Préparer le PDF CNSS</button>}
                     <button type="button" className="acc-btn-mini" onClick={() => { setMotifRetrait(''); setRetrait(accidents.find(a => a.id === l.id)) }}><Trash2 size={14} /> Supprimer</button>
                   </div>
 
@@ -767,7 +776,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
           entrepriseActive={entreprise}
           surEntreprise={(e) => {
             const id = typeof e === 'string' ? e : e?.id || null
-            if (id && id !== entrepriseId) { setFiltreSalarie(''); setDemarche(null); setFormulaireOuvert(false); setForm(f => ({ ...f, employee_id: '' })); setEntrepriseId(id) }
+            if (id && id !== entrepriseId) { setFiltreSalarie(''); setDemarche(null); setDeclarationCnss(null); setFormulaireOuvert(false); setForm(f => ({ ...f, employee_id: '' })); setEntrepriseId(id) }
           }}
         />
       ) : null}

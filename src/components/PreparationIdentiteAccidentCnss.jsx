@@ -3,20 +3,7 @@ import { supabase } from '../lib/supabase'
 import { preparerIdentitesAccidentCnss } from '../lib/preparationAccidentCnss'
 import BrouillonAccidentCnss from './BrouillonAccidentCnss'
 
-const RUBRIQUES = [
-  ['employeur', 'nom', 'Employeur'],
-  ['employeur', 'adressePostale', 'Adresse postale employeur'],
-  ['employeur', 'telephone', 'Téléphone employeur'],
-  ['employeur', 'numeroCnss', 'Numéro CNSS employeur'],
-  ['victime', 'nom', 'Nom de la victime'],
-  ['victime', 'prenoms', 'Prénoms de la victime'],
-  ['victime', 'naissance', 'Date de naissance'],
-  ['victime', 'embauche', 'Date d’embauche'],
-  ['victime', 'profession', 'Poste (profession à confirmer)'],
-  ['victime', 'adressePostale', 'Adresse postale du salarié'],
-]
-
-// Cette aide ne sauvegarde ni ne remplit le PDF. Les droits RH sont contrôlés
+// Cette aide ne sauvegarde pas les saisies. Les droits RH sont contrôlés
 // côté serveur avant toute lecture complémentaire. Les données sont liées aux
 // deux identifiants pour qu'une ancienne réponse ne suive pas un changement.
 export default function PreparationIdentiteAccidentCnss({ entrepriseId, employeeId, accident }) {
@@ -44,10 +31,10 @@ export default function PreparationIdentiteAccidentCnss({ entrepriseId, employee
         }
         const [ent, emp] = await Promise.all([
           supabase.from('enterprises')
-            .select('id, name, adresse_postale, telephone, cnps_employeur, cnss_employer_number')
+            .select('id, name, sector, adresse_postale, telephone, cnps_employeur, cnss_employer_number')
             .eq('id', entrepriseId).maybeSingle(),
           supabase.from('employees')
-            .select('id, enterprise_id, last_name, first_name, date_of_birth, hire_date, position, adresse_postale')
+            .select('id, enterprise_id, last_name, first_name, date_of_birth, hire_date, position, adresse_postale, cnps_number, gender, nationality, classification')
             .eq('enterprise_id', entrepriseId).eq('id', employeeId).maybeSingle(),
         ])
         if (!actif) return
@@ -72,17 +59,7 @@ export default function PreparationIdentiteAccidentCnss({ entrepriseId, employee
   if (resultat.statut === 'erreur') return <p role="status">Lecture des fiches impossible. Réessayez en rouvrant la saisie ; une erreur n’est pas une information manquante.</p>
 
   return <div>
-    <p>Informations issues des fiches actuelles, à vérifier pour la date de l’accident. Elles ne modifient pas le formulaire CNSS.</p>
-    <dl className="acc-cnss-identites">
-      {RUBRIQUES.map(([groupe, cleChamp, libelle]) => {
-        const champ = resultat.champs[groupe][cleChamp]
-        const valeur = champ.statut === 'a_confirmer' ? champ.valeur
-          : champ.statut === 'conflit' ? 'Numéros différents : à vérifier'
-            : champ.statut === 'non_renseigne' ? 'Non renseigné dans la fiche'
-              : 'Lecture indisponible'
-        return <div key={`${groupe}-${cleChamp}`}><dt>{libelle}</dt><dd>{valeur}{champ.statut === 'a_confirmer' && <small> · {champ.source} · à confirmer</small>}</dd></div>
-      })}
-    </dl>
+    <p>Les champs issus des fiches sont préremplis et modifiables pour cette déclaration. Vérifiez leur exactitude à la date de l’accident.</p>
     <BrouillonAccidentCnss key={cle} identites={resultat.champs} accident={accident} />
   </div>
 }

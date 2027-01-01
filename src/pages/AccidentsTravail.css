@@ -444,8 +444,22 @@
 .acc-cnss-brouillon summary { cursor: pointer; font-weight: 700; }
 .acc-cnss-complements { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin: 12px 0; }
 .acc-cnss-complements label { display: grid; gap: 4px; font-weight: 600; }
-.acc-cnss-complements textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #927360; border-radius: 6px; background: var(--acc-modal-champ); color: var(--acc-modal-texte); font: inherit; }
+.acc-cnss-complements input, .acc-cnss-complements textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #927360; border-radius: 6px; background: var(--acc-modal-champ); color: var(--acc-modal-texte); font: inherit; }
 .acc-cnss-apercu { max-height: 250px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+/* Papier chaud, doubles traits et ombres brutes adoucies. */
+.acc-cnss-reperes { border: 3px double var(--acc-modal-texte); border-radius: 9px 7px 11px 8px; background: var(--acc-modal-champ); box-shadow: 4px 4px 0 #a46a49; }
+.acc-cnss-titre { display: flex; align-items: center; gap: 11px; padding: 10px 12px; background: #f1d8ad; color: #332014; border: 3px double #332014; border-radius: 7px; box-shadow: 3px 3px 0 #332014; }
+.acc-cnss-titre > span { display: grid; place-items: center; width: 35px; height: 35px; border: 2px solid #332014; border-radius: 5px; font-weight: 900; background: #fff6e7; }
+.acc-cnss-titre small { font-weight: 800; letter-spacing: .08em; }
+.acc-cnss-titre h4 { margin: 1px 0 0; font-size: 1.08rem; }
+.acc-cnss-brouillon > h4 { margin: 18px 0 8px; font-size: 1rem; }
+.acc-cnss-complements input, .acc-cnss-complements textarea, .acc-cnss-complements select { min-width: 0; border: 2px solid #72503c; border-radius: 6px; box-shadow: 2px 2px 0 #b89b84; background: var(--acc-modal-champ); color: var(--acc-modal-texte); padding: 9px; font: inherit; }
+.acc-cnss-complements input:focus-visible, .acc-cnss-complements textarea:focus-visible, .acc-cnss-complements select:focus-visible { outline: 3px solid #ae6541; outline-offset: 2px; }
+.acc-cnss-alerte, .acc-cnss-erreur { padding: 8px 10px; border-left: 4px solid #a65b35; background: var(--acc-modal-aide); }
+.acc-cnss-salaires { margin: 16px 0; padding: 10px; border: 3px double #72503c; border-radius: 7px; }
+.acc-cnss-salaires summary { cursor: pointer; font-weight: 800; }
+.acc-cnss-salaires fieldset { border: 1px solid #927360; border-radius: 6px; margin: 10px 0; }
+.acc-cnss-telecharger { margin-top: 12px; }
 .acc-cnss-reperes a { color: inherit; font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .acc-cnss-reperes { margin: 14px 17px 0; } }
 .acc-modal-form { padding: 20px 27px 26px; gap: 14px 27px; }
