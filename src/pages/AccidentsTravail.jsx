@@ -456,7 +456,15 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
                   const personne = salaries.find(s => s.id === form.employee_id && s.is_active === true)
                   return personne ? `${personne.last_name || ''} ${personne.first_name || ''}`.trim() : 'à choisir'
                 })()}</strong>. La date et les faits ci-dessous seront conservés dans le registre après enregistrement.</p>
-                <PreparationIdentiteAccidentCnss entrepriseId={entrepriseId} employeeId={salaries.some(s => s.id === form.employee_id && s.is_active === true) ? form.employee_id : null} accident={{ ...form, debut_arret: datesInitiales.debut, fin_arret: datesInitiales.fin }} />
+                <PreparationIdentiteAccidentCnss
+                  entrepriseId={entrepriseId}
+                  employeeId={salaries.some(s => s.id === form.employee_id && s.is_active === true) ? form.employee_id : null}
+                  accident={{ ...form, debut_arret: datesInitiales.debut, fin_arret: datesInitiales.fin }}
+                  onModifierFait={(cle, valeur) => {
+                    if (cle === 'debut_arret') setDatesInitiales(d => ({ ...d, debut: valeur }))
+                    else if (['survenu_le', 'circonstances', 'temoins'].includes(cle)) setForm(f => ({ ...f, [cle]: valeur }))
+                  }}
+                />
                 <a href={`${import.meta.env.BASE_URL}documents-cnss/declaration-accident-travail-bj.pdf`} target="_blank" rel="noopener noreferrer">Voir le modèle CNSS vierge ↗</a>
               </section>
             )}

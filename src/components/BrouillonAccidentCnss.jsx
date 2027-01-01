@@ -33,7 +33,7 @@ function dateLocaleBenin(valeur) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
 }
 
-export default function BrouillonAccidentCnss({ identites, accident }) {
+export default function BrouillonAccidentCnss({ identites, accident, onModifierFait }) {
   const [complements, setComplements] = useState({})
   const [corrections, setCorrections] = useState({})
   const [faits, setFaits] = useState({})
@@ -50,6 +50,10 @@ export default function BrouillonAccidentCnss({ identites, accident }) {
   }, [identites, corrections])
   const texte = useMemo(() => texteBrouillonAccidentCnss({ identites: identitesRelues, accident: accidentRelu, complements }), [identitesRelues, accidentRelu, complements])
   const modifier = (cle, valeur) => setComplements(prev => ({ ...prev, [cle]: valeur }))
+  const modifierFait = (cle, valeur) => {
+    if (onModifierFait) onModifierFait(cle, valeur)
+    else setFaits(prev => ({ ...prev, [cle]: valeur }))
+  }
 
   const telechargerPdf = async () => {
     setErreur('')
@@ -83,7 +87,7 @@ export default function BrouillonAccidentCnss({ identites, accident }) {
   return <section className="acc-cnss-brouillon" aria-labelledby="acc-cnss-formulaire-titre">
     <div className="acc-cnss-titre"><span>01</span><div><small>DÉCLARATION CNSS · BÉNIN</small><h4 id="acc-cnss-formulaire-titre">Votre dossier</h4></div></div>
     <p>Vérifiez les champs préremplis. Modifiez-les si besoin.</p>
-    <p className="acc-cnss-alerte">Ces modifications concernent le PDF seulement : téléchargez-le avant de fermer. Le registre et les fiches ne sont pas modifiés.</p>
+    <p className="acc-cnss-alerte">{onModifierFait ? 'Les faits communs sont partagés avec la saisie du registre. Les fiches ne sont pas modifiées ; téléchargez le PDF avant de fermer.' : 'Ces modifications concernent le PDF seulement : téléchargez-le avant de fermer. Le registre et les fiches ne sont pas modifiés.'}</p>
     <h4>Employeur & victime</h4>
     <div className="acc-cnss-complements">
       {IDENTITES.map(([groupe, champ, libelle, exemple]) => {
@@ -108,8 +112,8 @@ export default function BrouillonAccidentCnss({ identites, accident }) {
         ['debut_arret', 'Date de l’arrêt', 'date'],
       ].map(([cle, libelle, exemple]) => <label key={cle}><span>{libelle}</span>
         {exemple === 'date' || exemple === 'datetime-local'
-          ? <input id={cle === 'survenu_le' ? 'acc-cnss-date-accident' : undefined} type={exemple} value={accidentRelu[cle] || ''} onChange={event => setFaits(prev => ({ ...prev, [cle]: event.target.value }))} />
-          : <textarea rows="1" placeholder={exemple} value={accidentRelu[cle] || ''} onChange={event => setFaits(prev => ({ ...prev, [cle]: event.target.value }))} />}
+          ? <input id={cle === 'survenu_le' ? 'acc-cnss-date-accident' : undefined} type={exemple} value={accidentRelu[cle] || ''} onChange={event => modifierFait(cle, event.target.value)} />
+          : <textarea rows="1" placeholder={exemple} value={accidentRelu[cle] || ''} onChange={event => modifierFait(cle, event.target.value)} />}
 
       </label>)}
       <label><span>Suite probable</span><select value={complements.suiteProbable || ''} onChange={event => modifier('suiteProbable', event.target.value)}>
