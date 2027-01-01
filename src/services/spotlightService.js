@@ -35,6 +35,18 @@ export async function searchSpotlight(query, admin) {
     }]
   }
 
+  // « planning de Emma » : le planning réel de la semaine de cette personne.
+  const termePlanning = detecterTermePlanning(q)
+  if (termePlanning) {
+    try {
+      const cartes = await searchPlanningSemaine(termePlanning, enterpriseId)
+      if (cartes.length > 0) return cartes
+    } catch (err) {
+      console.error('searchSpotlight — planning indisponible:', err?.message || err)
+      return [CARTE_INDISPONIBLE('Planning momentanément indisponible. Réessayez dans un instant.')]
+    }
+  }
+
   const parsed = parseQuery(q, admin)
 
   //  F5 : `searchSpotlight` est appelée À CHAQUE FRAPPE, sans try/catch. La
@@ -744,4 +756,38 @@ function resolveScheduleLikeRetards(schedulePerso, defaultSchedule) {
   }
 
   return { heureArrivee, tolerance }
+}
+
+// ═══════════════════════════════════════════════════════════
+// 🗓️ PLANNING DE LA SEMAINE D'UN EMPLOYÉ
+// ═══════════════════════════════════════════════════════════
+
+const MOTS_PLANNING = /\b(planning|horaires?|semaine|de|du|des|la|le|les|d|l|cette|voir|montre|montrer|affiche|afficher|moi|mon|son|sa|ses|employe|salarie|de l)\b/g
+
+/** Renvoie le nom cherché si la requête demande un planning, sinon null. */
+export function detecterTermePlanning(query) {
+  const brut = String(query || '')
+  const norm = brut.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  if (!/\b(planning|horaires?)\b/.test(norm)) return null
+  const terme = norm.replace(MOTS_PLANNING, ' ').replace(/[^a-z0-9\s'-]/g, ' ').replace(/\s+/g, ' ').trim()
+  return terme.length >= 2 ? terme : null
+}
+
+async function searchPlanningSemaine(terme, enterpriseId) {
+  const { data: employes, error } = await supabase
+    .from('employees')
+    .select('id, enterprise_id, first_name, last_name, matricule')
+    .eq('enterprise_id', enterpriseId)
+    .eq('is_active', true)
+    .or(`first_name.ilike.%${terme}%,last_name.ilike.%${terme}%,matricule.ilike.%${terme}%`)
+    .limit(3)
+  if (error) throw error
+  return (employes || []).map((e) => ({
+    id: `planning-${e.id}`,
+    type: 'planning_semaine',
+    category: 'planning',
+    employeeId: e.id,
+    enterpriseId: e.enterprise_id,
+    employeeName: `${e.first_name || ''} ${e.last_name || ''}`.trim(),
+  }))
 }

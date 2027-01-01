@@ -32,6 +32,7 @@ import {
 } from '../services/absencesCalendrier'
 import AbsenceTiroir from './AbsenceTiroir'
 import { useMotifsAbsence } from '../hooks/useMotifsAbsence'
+import NomEmployeFiche from './NomEmployeFiche'
 
 /* Le second dessin (10/12) ne sépare plus le champ en trois colonnes : la
    coupure est ENTRE la colonne d'identité et le champ des jours, et c'est tout.
@@ -69,6 +70,7 @@ const largeurJourDe = (mode) =>
   (mode === 'jour' ? LARGEUR_JOUR_UNIQUE : mode === 'semaine' ? LARGEUR_JOUR_SEMAINE : LARGEUR_JOUR_MOIS)
 
 export default function AbsencesCalendrier({
+  surOuvrirFiche = null,
   absences = [],
   employes = [],
   darkMode = true,
@@ -710,9 +712,7 @@ export default function AbsencesCalendrier({
                       {initialesDe(ligne.employe.first_name, ligne.employe.last_name)}
                     </span>
                   )}
-                  <span className="abs-pli-nom">
-                    {ligne.employe.first_name} {ligne.employe.last_name}
-                  </span>
+                  <NomEmployeFiche employee={ligne.employe} surOuvrir={surOuvrirFiche} className="abs-pli-nom" />
                   {/* LA PINCE, PAR LIGNE. Elle est dans la colonne d'identité — la
                       seule que le dessin ne clique pas pour autre chose — et jamais
                       sur la piste, qui est la surface des planches et la zone de
@@ -1025,7 +1025,7 @@ export default function AbsencesCalendrier({
                 )}
                 <div style={{ minWidth: 150 }}>
                   <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: theme.texte }}>
-                    {employe.first_name} {employe.last_name}
+                    <NomEmployeFiche employee={employe} surOuvrir={surOuvrirFiche} />
                   </p>
                   <span style={{ fontSize: 11, color: theme.texteDoux }}>{employe.matricule || '—'}</span>
                 </div>

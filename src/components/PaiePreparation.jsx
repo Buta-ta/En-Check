@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Users, UserCheck, TriangleAlert, FileText, ArrowRight, Upload, History, Search, Check, SlidersHorizontal, ChartNoAxesCombined, CircleHelp, CalendarDays } from 'lucide-react'
 import { initialesDe as initiales } from '../utils/initiales'
 import PaieCoin from './PaieCoin'
+import NomEmployeFiche from './NomEmployeFiche'
 
 export function statutProfil(profile) {
   if (!profile) return 'Profil incomplet'
@@ -61,7 +62,7 @@ export default function PaiePreparation({ employees, profiles, previewRows, curr
           <label className="pw-filter-field"><SlidersHorizontal size={16}/><select aria-label="Filtrer les profils" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">Tous les statuts</option><option value="ready">Profils prêts</option><option value="review">À vérifier</option></select></label>
         </div>
         <div className="pw-table-scroll"><table className="pw-table"><thead><tr><th>Salarié</th><th>Base du profil</th><th>État du profil</th><th><span className="sr-only">Action</span></th></tr></thead><tbody>{visible.map(({ employee: e, profile: p, status }) => <tr key={e.id}>
-          <td><div className="pw-person">{e.photo_url ? <img src={e.photo_url} alt="" loading="lazy"/> : <span>{initiales(e.first_name, e.last_name)}</span>}{e.first_name} {e.last_name}</div></td>
+          <td><div className="pw-person">{e.photo_url ? <img src={e.photo_url} alt="" loading="lazy"/> : <span>{initiales(e.first_name, e.last_name)}</span>}<NomEmployeFiche employee={e} surOuvrir={() => onEmployee(e.id)} /></div></td>
           <td>{p ? money(p.salary_type === 'hourly' ? p.hourly_rate : p.salary_type === 'daily' ? p.daily_rate : p.base_salary) : '—'}{p?.salary_type === 'hourly' ? ' / h' : p?.salary_type === 'daily' ? ' / jour' : ''}</td>
           <td><span className={`pw-status ${status === 'Profil prêt' ? 'ready' : ''}`}>{status === 'Profil prêt' ? <Check size={13}/> : <TriangleAlert size={13}/>} {status}</span></td>
           <td><button aria-label={`Modifier le profil de ${e.first_name} ${e.last_name}`} onClick={() => onEmployee(e.id)}><ArrowRight size={18}/></button></td>

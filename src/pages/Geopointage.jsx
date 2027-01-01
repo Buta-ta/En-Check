@@ -37,6 +37,8 @@ import 'leaflet.markercluster'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import { formaterHeureLocale } from '../utils/timezoneUtils'
+import NomEmployeFiche from '../components/NomEmployeFiche'
+import useFicheEmploye from '../hooks/useFicheEmploye'
 
 delete L.Icon.Default.prototype._getIconUrl
 L.Icon.Default.mergeOptions({
@@ -72,6 +74,7 @@ const distanceLisible = (metres) =>
       : `${(metres / 1000).toFixed(1)} km`
 
 export default function Geopointage() {
+  const { ouvrir: ouvrirFiche, modale: modaleFiche } = useFicheEmploye()
   const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
   const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
   entrepriseActiveIdRef.current = entrepriseActiveIdContexte
@@ -1276,7 +1279,8 @@ export default function Geopointage() {
 
                           <span className="ct-planche-infos">
                             <span className="ct-planche-nom">
-                              {data.employee?.first_name} {data.employee?.last_name}
+                              <NomEmployeFiche employee={data.employee} surOuvrir={ouvrirFiche} />
+                              {modaleFiche}
                             </span>
                             <span className="ct-planche-meta">
                               {data.employee?.matricule}

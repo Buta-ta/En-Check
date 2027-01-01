@@ -1,4 +1,5 @@
 import EmployeeProfilePhoto from './EmployeeProfilePhoto'
+import NomEmployeFiche from './NomEmployeFiche'
 import PageCulturalBand from './PageCulturalBand'
 import { OvertimeLoadingScreen } from './OvertimeExperience'
 import { createElement, useState, useRef, useEffect } from 'react'
@@ -160,6 +161,7 @@ export function OvertimeRulesDrawer({ children, onClose, busy }) {
 
 export default function OvertimeDashboard({
   rows,
+  surOuvrirFiche = null,
   dates,
   dureesAnnuelles = null,
   employesAvecPeriode = [],
@@ -571,7 +573,7 @@ export default function OvertimeDashboard({
                   && Number(dureePeriode.depassementContingentHeures) > 0
                 return (
                   <div className="ot-contingent-row" key={employee.id}>
-                    <strong>{employee.first_name} {employee.last_name}</strong>
+                    <strong><NomEmployeFiche employee={employee} surOuvrir={surOuvrirFiche} /></strong>
                     <div className="ot-contingent-detail">
                       <div className="ot-contingent-mesure">
                         {heuresConnues
@@ -699,7 +701,7 @@ export default function OvertimeDashboard({
                       className="ot-avatar"
                     />
                     <span>
-                      {r.employee.first_name} {r.employee.last_name}
+                      <NomEmployeFiche employee={r.employee} surOuvrir={surOuvrirFiche} />
                       <RetirementAlertBadge employee={r.employee} alert={alertesRetraite.get(r.employee.id)} />
                       <small>
                         {r.employee.matricule}{' '}

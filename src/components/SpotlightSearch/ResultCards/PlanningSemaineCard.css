@@ -1,0 +1,110 @@
+/* Planning de la semaine dans la barre intelligente — brut adouci, double feutre. */
+.planning-semaine-carte {
+  cursor: pointer;
+  border: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  border-radius: var(--charte-rayon-carte, 8px);
+  background: var(--charte-surface, #FBF4E9);
+  color: var(--charte-encre, #2A1708);
+  padding: 12px 14px;
+  box-shadow:
+    var(--charte-ombre-dure, 3px 3px 0 0 #2A1708),
+    6px 6px 0 0 var(--charte-encre, #2A1708);
+}
+
+.planning-semaine-carte.selected,
+.planning-semaine-carte:focus-visible {
+  outline: 2px solid var(--charte-aplat, #A26537);
+  outline-offset: 3px;
+}
+
+.planning-semaine-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--charte-encre, #2A1708);
+}
+
+.planning-semaine-tete strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.planning-semaine-tete span {
+  font-size: 12px;
+  color: var(--charte-aplat, #A26537);
+  font-weight: 700;
+}
+
+.planning-semaine-etat {
+  margin: 0;
+  font-size: 13px;
+}
+
+.planning-semaine-etat.is-erreur {
+  color: var(--charte-erreur, #B3261E);
+  font-weight: 700;
+}
+
+.planning-semaine-jours {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planning-semaine-jours li {
+  display: grid;
+  grid-template-columns: 78px 28px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--charte-encre, #2A1708);
+  border-radius: var(--charte-rayon-champ, 6px);
+  background: var(--charte-surface2, #EADCC7);
+  box-shadow: 2px 2px 0 0 var(--charte-encre, #2A1708);
+}
+
+.planning-semaine-jours li.is-ferie {
+  background: var(--charte-surface, #FBF4E9);
+}
+
+.planning-semaine-jour {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.planning-semaine-date {
+  font-size: 12px;
+  color: var(--charte-aplat, #A26537);
+  font-weight: 700;
+}
+
+.planning-semaine-case {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.planning-semaine-case strong {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.planning-semaine-case small {
+  font-size: 11px;
+  color: var(--charte-encre, #2A1708);
+  opacity: 0.8;
+}
+
+.planning-semaine-ferie {
+  grid-column: 2 / -1;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--charte-aplat, #A26537);
+}

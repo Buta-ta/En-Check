@@ -36,6 +36,9 @@ import { AbsencesFil } from '../components/AbsencesFil'
 import { supprimerDemandeEtSesAbsences } from '../services/lienDemandeAbsence'
 import AbsencesChemise from '../components/AbsencesChemise'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
+import FicheEmployeModal from '../components/FicheEmployeModal'
+import { chargerEmployeComplet } from '../services/employeComplet'
+import NomEmployeFiche from '../components/NomEmployeFiche'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { cibleRetour } from '../lib/monEntreprise'
@@ -203,7 +206,7 @@ const viewerBtnStyle = {
 // ═══════════════════════════════════════════════════════════
 // COMPOSANT CARTE ABSENCE
 // ═══════════════════════════════════════════════════════════
-function AbsenceCard({ absence, admin, onEdit, onDelete, onStatusChange, onViewDocument, onManageConflict, conflict, index, holidaySet, holidayMapByDate }) {
+function AbsenceCard({ absence, admin, onEdit, onDelete, onStatusChange, onViewDocument, onManageConflict, conflict, index, holidaySet, holidayMapByDate, surOuvrirFiche = null }) {
   const config = getMotifConfig(absence.reason)
 
   const nbJoursOuvres = HolidayService.countWorkingDays(
@@ -278,7 +281,7 @@ function AbsenceCard({ absence, admin, onEdit, onDelete, onStatusChange, onViewD
               : <User size={18} color="var(--abs-amber)" />}
           </div>
           <div style={CS.empDetails}>
-            <h4 style={CS.empName}>{absence.employees?.first_name} {absence.employees?.last_name}</h4>
+            <h4 style={CS.empName}><NomEmployeFiche employee={absence.employees} surOuvrir={surOuvrirFiche} /></h4>
             <span style={CS.empMatricule}>{absence.employees?.matricule}</span>
           </div>
         </div>
@@ -608,6 +611,15 @@ export default function Absences() {
   entrepriseActiveIdRef.current = entrepriseActiveIdContexte
 
   const [admin, setAdmin] = useState(null)
+  const [ficheEmploye, setFicheEmploye] = useState(null)
+  const ouvrirFicheEmploye = async (employe) => {
+    try {
+      const complet = await chargerEmployeComplet(employe?.id)
+      if (complet) setFicheEmploye({ employee: complet })
+    } catch (erreur) {
+      console.error('[fiche employé] ouverture impossible', erreur)
+    }
+  }
   const [accessChecked, setAccessChecked] = useState(false)
   const [absences, setAbsences] = useState([])
   const [employes, setEmployes] = useState([])
@@ -2262,6 +2274,7 @@ export default function Absences() {
               {viewMode === 'planning' && (
                 <AbsencesCalendrier
                   absences={absences}
+                  surOuvrirFiche={ouvrirFicheEmploye}
                   employes={employésDuChamp}
                   darkMode={darkMode}
                   annee={calendarDate.getFullYear()}
@@ -2303,6 +2316,7 @@ export default function Absences() {
                       <AbsenceCard
                         key={abs.id}
                         absence={abs}
+                        surOuvrirFiche={ouvrirFicheEmploye}
                         admin={admin}
                         onEdit={handleEdit}
                         onDelete={confirmDelete}
@@ -3126,6 +3140,13 @@ export default function Absences() {
           </div>
         )}
       </div>
+        {ficheEmploye && (
+          <FicheEmployeModal
+            employee={ficheEmploye.employee}
+            canEdit={Boolean(admin)}
+            onClose={() => setFicheEmploye(null)}
+          />
+        )}
       </CoqueAdmin>
     </>
     </MotifsAbsenceProvider>

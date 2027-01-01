@@ -2266,6 +2266,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         <main style={styles.main}>
           {semaineVersionneeInterne && <p role="status">Recette interne en lecture seule : les calculs incomplets sont refusés et aucun export n’est disponible.</p>}
           <PointagesCulturalHero
+            onOpenEmployeeFiche={(p) => setFicheEmployeeTarget(p)}
             voyant={{ ...voyantPointages, surface: '.pointages-binder', onConsulter: (cible) => {
               if (cible.path.split(/[?#]/)[0] !== '/pointages') { navigate(cible.path); return }
               setSearchParams(prev => {

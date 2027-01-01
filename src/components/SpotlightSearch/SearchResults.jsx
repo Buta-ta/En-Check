@@ -5,6 +5,7 @@
 
 // ✅ COMPOSANTS (depuis ./ResultCards)
 import { EmployeeCard, HoursDetailCard, DownloadAppCard } from './ResultCards'
+import PlanningSemaineCard from './ResultCards/PlanningSemaineCard'
 import { 
   CheckSquare, LogIn, LogOut, Camera, Clock, 
   AlertTriangle, Calendar, MapPin, Users, TrendingUp,
@@ -36,6 +37,18 @@ export default function SearchResults({ results, selectedIndex, onSelect }) {
     // ═══════════════════════════════════════════════════════
     // 👤 EMPLOYÉS
     // ═══════════════════════════════════════════════════════
+    // 🗓️ PLANNING DE LA SEMAINE — lu comme le calendrier, mis à jour en direct
+    if (result.type === 'planning_semaine') {
+      return (
+        <PlanningSemaineCard
+          key={result.id}
+          result={result}
+          isSelected={isSelected}
+          onClick={handleClick}
+        />
+      )
+    }
+
     if (result.type === 'employee') {
       return (
         <EmployeeCard 

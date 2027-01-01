@@ -14,6 +14,7 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 import EmployeeProfilePhoto from './EmployeeProfilePhoto'
+import NomEmployeFiche from './NomEmployeFiche'
 import RetardsEngraving from './RetardsEngraving'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -280,7 +281,7 @@ function BilletHoraire({ prevu, reel, minutes }) {
 /* ═══ LA FICHE ═══
    `<details>` : le fait est toujours visible, le contexte s'ouvre au clic.
    La fiche au plus fort écart reçoit `is-focus` — une seule par page. */
-function Fiche({ retard, focus }) {
+function Fiche({ retard, focus, surOuvrirFiche = null }) {
   const { employee } = retard
   return (
     <details className={`rt-arrival${focus ? ' is-focus' : ''}`}>
@@ -289,7 +290,7 @@ function Fiche({ retard, focus }) {
           <EmployeeProfilePhoto employee={employee} className="rt-avatar" />
           <span className="rt-person-copie">
             <strong>
-              {employee.first_name} {employee.last_name}
+              <NomEmployeFiche employee={employee} surOuvrir={surOuvrirFiche} />
             </strong>
             <small>
               {employee.matricule || '—'}
@@ -649,6 +650,7 @@ function ChartCarte({ retards, dates, mode }) {
    ═══════════════════════════════════════════════════════════════════════ */
 export function RetardsContent({
   retards,
+  surOuvrirFiche = null,
   stats,
   dates,
   mode,
@@ -840,6 +842,7 @@ export function RetardsContent({
               key={`${r.employee.id}-${r.date}-${r.id || ''}`}
               retard={{ ...r, onDelete }}
               focus={plusieursFiches && pire && r === pire}
+              surOuvrirFiche={surOuvrirFiche}
             />
           ))}
 

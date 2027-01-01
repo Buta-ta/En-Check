@@ -36,6 +36,8 @@ import {
   retardsCSV,
   allRetardRows,
 } from '../utils/retardsPresentation'
+import FicheEmployeModal from '../components/FicheEmployeModal'
+import { chargerEmployeComplet } from '../services/employeComplet'
 import './Retards.css'
 
 export default function Retards() {
@@ -45,6 +47,15 @@ export default function Retards() {
   entrepriseActiveIdRef.current = entrepriseActiveIdContexte
   const navigate = useNavigate()
   const [admin, setAdmin] = useState(null)
+  const [ficheEmploye, setFicheEmploye] = useState(null)
+  const ouvrirFicheEmploye = async (employe) => {
+    try {
+      const complet = await chargerEmployeComplet(employe?.id)
+      if (complet) setFicheEmploye({ employee: complet })
+    } catch (erreur) {
+      console.error('[fiche employé] ouverture impossible', erreur)
+    }
+  }
   const [access, setAccess] = useState(null)
   const [accessError, setAccessError] = useState('')
   const [accessAttempt, setAccessAttempt] = useState(0)
@@ -414,6 +425,7 @@ export default function Retards() {
           ) : (
             <RetardsContent
               key={`${selectedEntrepriseId}-${selectedDate}-${viewMode}`}
+              surOuvrirFiche={ouvrirFicheEmploye}
               retards={retards}
               stats={stats}
               dates={dates}
@@ -516,6 +528,13 @@ export default function Retards() {
               </button>
             </div>
           </RetardsDialog>
+        )}
+        {ficheEmploye && (
+          <FicheEmployeModal
+            employee={ficheEmploye.employee}
+            canEdit={Boolean(admin)}
+            onClose={() => setFicheEmploye(null)}
+          />
         )}
       </div>
     </CoqueAdmin>
