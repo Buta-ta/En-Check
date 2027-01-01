@@ -762,7 +762,17 @@ function resolveScheduleLikeRetards(schedulePerso, defaultSchedule) {
 // 🗓️ PLANNING DE LA SEMAINE D'UN EMPLOYÉ
 // ═══════════════════════════════════════════════════════════
 
-const MOTS_PLANNING = /\b(planning|horaires?|semaine|de|du|des|la|le|les|d|l|cette|voir|montre|montrer|affiche|afficher|moi|mon|son|sa|ses|employe|salarie|de l)\b/g
+const MOTS_PLANNING = /\b(planning|horaires?|semaine|de|du|des|la|le|les|d|l|cette|voir|montre|montrer|affiche|afficher|moi|mon|son|sa|ses|employe|salarie|de l|quel|quelle|quels|quelles|est|sont|pour|svp|stp|ton|ta|tes)\b/g
+
+/**
+ * Renvoie le nom cherché si la requête demande le planning d'une personne, sinon null.
+ * Les questions sur les retards, pointages ou sorties restent aux réponses générales.
+ */
+export function detecterPlanningPersonne(query) {
+  const norm = String(query || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  if (/retard|pointage|sortie/.test(norm)) return null
+  return detecterTermePlanning(query)
+}
 
 /** Renvoie le nom cherché si la requête demande un planning, sinon null. */
 export function detecterTermePlanning(query) {

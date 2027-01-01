@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: () => ({}), channel: () => ({}) } }))
 
-import { detecterTermePlanning, } from '../spotlightService'
+import { detecterTermePlanning, detecterPlanningPersonne } from '../spotlightService'
 import { bornesSemaine } from '../planningEmployeSemaine'
 import { resoudreCaseEmploye } from '../../components/planning/resolutionCase'
 
@@ -62,5 +62,23 @@ describe('case résolue comme le calendrier', () => {
       exceptionsHoraires: { statut: 'indisponible', parEmploye: {} },
     })
     expect(shift.isScheduleUnavailable).toBe(true)
+  })
+})
+
+describe('planning d’une personne : la recherche passe avant la réponse générique', () => {
+  it('reconnaît les trois formes et extrait le nom seul', () => {
+    expect(detecterPlanningPersonne('quel est le planning de chacha ?')).toBe('chacha')
+    expect(detecterPlanningPersonne('chacha planning')).toBe('chacha')
+    expect(detecterPlanningPersonne('planning chacha')).toBe('chacha')
+  })
+
+  it('laisse les questions sur les retards, pointages et sorties aux réponses générales', () => {
+    expect(detecterPlanningPersonne('planning des retards')).toBeNull()
+    expect(detecterPlanningPersonne('planning pointage aujourd’hui')).toBeNull()
+    expect(detecterPlanningPersonne('sorties planning')).toBeNull()
+  })
+
+  it('ne renvoie rien sans mot de planning', () => {
+    expect(detecterPlanningPersonne('chacha')).toBeNull()
   })
 })
