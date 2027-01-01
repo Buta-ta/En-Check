@@ -71,6 +71,7 @@ function accidentsCourants() {
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
+    rpc: () => Promise.resolve({ data: { can_read: true }, error: null }),
     from: (t) => {
       const nom = String(t)
       const donnees = () => {
@@ -85,10 +86,15 @@ vi.mock('../../lib/supabase', () => ({
         return []
       }
       const r = () => ({ data: erreurAccidents && nom === 'work_accidents' ? null : donnees(), error: erreurAccidents && nom === 'work_accidents' ? { message: 'lecture refusée' } : null })
+      let idChoisi
       const c = {
-        select: () => c, eq: () => c, gte: () => c, lte: () => c,
+        select: () => c, eq: (cle, valeur) => { if (cle === 'id') idChoisi = valeur; return c }, gte: () => c, lte: () => c,
         order: () => Promise.resolve(r()), or: () => c, limit: () => c,
-        single: () => Promise.resolve(r()), maybeSingle: () => Promise.resolve(r()),
+        single: () => Promise.resolve(r()), maybeSingle: () => {
+          const resultat = r()
+          const ligne = resultat.data?.find(item => item.id === idChoisi) || null
+          return Promise.resolve({ ...resultat, data: ligne && nom === 'employees' ? { ...ligne, enterprise_id: 'ent-1' } : ligne })
+        },
         insert: () => Promise.resolve(r()), update: () => c,
         then: (ok, ko) => Promise.resolve(r()).then(ok, ko),
         catch: (ko) => Promise.resolve(r()).catch(ko),
@@ -271,14 +277,14 @@ it('ouvre directement la saisie préremplie depuis la fiche salarié', async () 
   await act(async () => root.render(<AccidentsTravail enModale entrepriseInitiale="ent-1" salarieInitial="s1" ouvrirFormulaire onClose={() => {}} />))
   await vi.waitFor(() => expect(document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')).toBeTruthy())
   const saisie = document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')
-  expect(saisie.querySelector('select').value).toBe('s1')
+  expect(saisie.querySelector('.acc-salarie select').value).toBe('s1')
   expect(saisie.textContent).toContain('ne transmet aucune déclaration')
   const reperes = saisie.querySelector('[aria-labelledby="acc-cnss-reperes-titre"]')
   expect(reperes.textContent).toContain('EN-NOUS')
   expect(reperes.textContent).toContain('BIYOKILA Hippo')
   expect(reperes.textContent).toContain('La date et les faits ci-dessous seront conservés')
   expect(reperes.querySelector('a').getAttribute('href')).toContain('documents-cnss/declaration-accident-travail-bj.pdf')
-  const select = saisie.querySelector('select')
+  const select = saisie.querySelector('.acc-salarie select')
   await act(async () => {
     select.value = 's2'
     select.dispatchEvent(new Event('change', { bubbles: true }))
@@ -338,4 +344,25 @@ it('ne propose pas le PDF béninois pour un autre pays', async () => {
   pays = 'CG'
   await monter()
   expect([...document.querySelectorAll('button')].some(b => b.textContent.includes('Préparer le PDF CNSS'))).toBe(false)
+})
+
+it('relie les faits communs du registre et de la déclaration pendant la création', async () => {
+  await act(async () => root.render(<AccidentsTravail enModale entrepriseInitiale="ent-1" salarieInitial="s1" ouvrirFormulaire onClose={() => {}} />))
+  await vi.waitFor(() => expect(document.querySelector('.acc-cnss-brouillon')).toBeTruthy())
+  const formulaire = document.querySelector('.acc-modal-form')
+  const cnss = document.querySelector('.acc-cnss-brouillon')
+  const registre = formulaire.querySelector('.acc-circonstances textarea')
+  const declaration = [...cnss.querySelectorAll('label')].find(l => l.textContent.startsWith('Circonstances')).querySelector('textarea')
+  async function modifier(element, valeur) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(element, valeur)
+      element.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  await modifier(registre, 'Glissade au sol')
+  expect(declaration.value).toBe('Glissade au sol')
+  await modifier(declaration, 'Chute au sol')
+  expect(registre.value).toBe('Chute au sol')
+  await modifier(registre, 'Chute en atelier')
+  expect(declaration.value).toBe('Chute en atelier')
 })

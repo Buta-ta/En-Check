@@ -73,3 +73,39 @@ it('convertit l’instant enregistré en heure locale béninoise sans dépendre 
   await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent.includes('Télécharger le PDF')).click())
   expect(mocks.pdf).toHaveBeenCalledWith(expect.objectContaining({ accident: expect.objectContaining({ survenu_le: '2026-12-29T00:40' }) }))
 })
+
+it('synchronise date, circonstances, témoins et début d’arrêt dans les deux sens pendant une nouvelle saisie', async () => {
+  function SaisiePartagee() {
+    const [accident, setAccident] = React.useState({ survenu_le: '2026-12-28T17:40', circonstances: '', temoins: '', debut_arret: '' })
+    return <>
+      <div data-registre>{Object.entries(accident).map(([cle, valeur]) => <label key={cle}>{cle}<input value={valeur} onChange={e => setAccident(prev => ({ ...prev, [cle]: e.target.value }))} /></label>)}</div>
+      <BrouillonAccidentCnss identites={identites} accident={accident} onModifierFait={(cle, valeur) => setAccident(prev => ({ ...prev, [cle]: valeur }))} />
+    </>
+  }
+  await act(async () => root.render(<SaisiePartagee />))
+  const registre = host.querySelector('[data-registre]')
+  const cnss = host.querySelector('.acc-cnss-brouillon')
+  const champRegistre = cle => [...registre.querySelectorAll('label')].find(l => l.textContent === cle).querySelector('input')
+  const champCnss = libelle => [...cnss.querySelectorAll('label')].find(l => l.textContent.startsWith(libelle)).querySelector('input, textarea')
+  const changer = async (element, valeur) => act(async () => {
+    const prototype = element.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, valeur)
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  for (const [cle, libelle, valeur1, valeur2] of [
+    ['survenu_le', 'Date et heure de l’accident', '2026-12-27T10:30', '2026-12-26T11:45'],
+    ['circonstances', 'Circonstances', 'Glissade', 'Chute au travail'],
+    ['temoins', 'Témoins', 'Awa, Cotonou', 'Koffi, Cotonou'],
+    ['debut_arret', 'Date de l’arrêt', '2026-12-29', '2026-12-30'],
+  ]) {
+    await changer(champRegistre(cle), valeur1)
+    expect(champCnss(libelle).value).toBe(valeur1)
+    await changer(champCnss(libelle), valeur2)
+    expect(champRegistre(cle).value).toBe(valeur2)
+    await changer(champRegistre(cle), valeur1)
+    expect(champCnss(libelle).value).toBe(valeur1)
+  }
+  await act(async () => [...cnss.querySelectorAll('button')].find(b => b.textContent.includes('Télécharger le PDF')).click())
+  expect(mocks.pdf).toHaveBeenCalledWith(expect.objectContaining({ accident: expect.objectContaining({ circonstances: 'Glissade', temoins: 'Awa, Cotonou', debut_arret: '2026-12-29' }) }))
+})

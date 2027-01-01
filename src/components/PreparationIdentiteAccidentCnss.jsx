@@ -6,7 +6,7 @@ import BrouillonAccidentCnss from './BrouillonAccidentCnss'
 // Cette aide ne sauvegarde pas les saisies. Les droits RH sont contrôlés
 // côté serveur avant toute lecture complémentaire. Les données sont liées aux
 // deux identifiants pour qu'une ancienne réponse ne suive pas un changement.
-export default function PreparationIdentiteAccidentCnss({ entrepriseId, employeeId, accident }) {
+export default function PreparationIdentiteAccidentCnss({ entrepriseId, employeeId, accident, onModifierFait }) {
   const [resultat, setResultat] = useState(null)
   const cle = JSON.stringify([entrepriseId, employeeId])
 
@@ -60,6 +60,6 @@ export default function PreparationIdentiteAccidentCnss({ entrepriseId, employee
 
   return <div>
     <p>Les champs issus des fiches sont préremplis et modifiables pour cette déclaration. Vérifiez leur exactitude à la date de l’accident.</p>
-    <BrouillonAccidentCnss key={cle} identites={resultat.champs} accident={accident} />
+    <BrouillonAccidentCnss key={cle} identites={resultat.champs} accident={accident} onModifierFait={onModifierFait} />
   </div>
 }
