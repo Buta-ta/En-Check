@@ -33,6 +33,7 @@ import {
 
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import ModaleAccident from '../components/ModaleAccident'
+import PreparationIdentiteAccidentCnss from '../components/PreparationIdentiteAccidentCnss'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { CHAMPS_MODULES_NAVIGATION_ADMIN } from '../constants/navigationAdminModules'
@@ -447,6 +448,19 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
         {formulaireOuvert && obligationExiste && donneesEntrepriseId === entrepriseId && (
           <ModaleAccident titre="Enregistrer un accident du travail" idTitre="acc-nouveau-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} limite={limite} occupe={enregistrement} onClose={() => { setFormulaireOuvert(false); idSaisie.current = null }}>
             <p className="acc-modal-intro">Renseignez les faits connus. L’enregistrement ne transmet aucune déclaration.</p>
+            {codePays === 'BJ' && (
+              <section className="acc-cnss-reperes" aria-labelledby="acc-cnss-reperes-titre">
+                <h3 id="acc-cnss-reperes-titre">Préparer la déclaration CNSS</h3>
+                <p>Déjà disponibles dans ce registre : entreprise <strong>{entreprise?.name || 'non renseignée'}</strong> ; salarié <strong>{(() => {
+                  const personne = salaries.find(s => s.id === form.employee_id && s.is_active === true)
+                  return personne ? `${personne.last_name || ''} ${personne.first_name || ''}`.trim() : 'à choisir'
+                })()}</strong>. La date et les faits ci-dessous seront conservés dans le registre après enregistrement.</p>
+                <PreparationIdentiteAccidentCnss entrepriseId={entrepriseId} employeeId={salaries.some(s => s.id === form.employee_id && s.is_active === true) ? form.employee_id : null} accident={{ ...form, debut_arret: datesInitiales.debut, fin_arret: datesInitiales.fin }} />
+                <p>Le modèle CNSS demande aussi des informations qui ne sont pas encore toutes recueillies ici : identification complète, lieu et lésions, témoins et tiers, salaire de référence et signature. Complétez le formulaire officiel séparément.</p>
+                <a href="https://cnss.bj/wp-content/uploads/2019/11/AT_d%C3%A9claration_AT.pdf" target="_blank" rel="noopener noreferrer">Ouvrir le formulaire officiel CNSS (nouvel onglet) ↗</a>
+                <p>Cette saisie ne remplit ni n’envoie le formulaire CNSS.</p>
+              </section>
+            )}
             <form className="acc-form acc-modal-form" onSubmit={enregistrer}>
               <label className="acc-salarie">
                 Salarié
