@@ -1,12 +1,8 @@
 import { afficherRemuneration } from '../lib/afficherRemuneration'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  FileText,
   Upload,
   CheckCircle2,
-  AlertCircle,
-  Eye,
-  FilePdf,
   Download,
   Link2,
   X,
@@ -47,131 +43,91 @@ function jourLisible(valeur) {
   return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
 }
 
-/* ═══ VÉRIFICATION DE CONFORMITÉ LOI BÉNIN ═════════════════════════════════════ */
+/* Le modèle sert de base de rédaction ; les champs restent modifiables avant
+   génération. Les valeurs absentes restent « à compléter », jamais inventées. */
+const echapperHtml = (valeur) => String(valeur ?? 'À compléter').replace(/[&<>"']/g, (caractere) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[caractere]))
 
-function verifierConformiteBenin(employee, entreprise) {
-  const type = employee.contract_type
-  const fin = employee.contract_end_date
-  const duree = employee.duree_hebdomadaire
-  const preavis = employee.delai_preavis
-  const motif = employee.motif_cdd
-  const salaire = afficherRemuneration(employee, entreprise?.devise, '')
-  const country = entreprise?.country_code
-
-  const ecarts = []
-  const conformes = []
-
-  if (country === 'BJ') {
-    // Durée hebdomadaire : 40 h légales (art. 142)
-    if (duree == null || duree === '') {
-      ecarts.push('Durée hebdomadaire non renseignée (40 h légales, art. 142 du Code du travail)')
-    } else if (Number(duree) > 40) {
-      ecarts.push(`Durée hebdomadaire de ${duree}h dépasse les 40 h légales (art. 142)`)
-    } else {
-      conformes.push('Durée hebdomadaire conforme aux 40 h légales (art. 142)')
-    }
-
-    // Préavis : 15 jours / 1 mois / 3 mois selon catégorie (art. 53)
-    if (preavis == null || preavis === '') {
-      ecarts.push('Délai de préavis non renseigné (art. 53 du Code du travail)')
-    } else {
-      conformes.push('Délai de préavis renseigné (art. 53)')
-    }
-
-    // Salaire de base
-    if (salaire == null || salaire === '') {
-      ecarts.push('Salaire de base non renseigné (mention obligatoire du contrat)')
-    } else {
-      conformes.push('Salaire de base renseigné')
-    }
-
-    // Spécifique CDD
-    if (type === 'CDD') {
-      if (!fin) {
-        ecarts.push('CDD sans date de fin : le CDD doit comporter un terme certain (art. 12, loi 2017-05)')
-      }
-      if (!motif) {
-        ecarts.push('CDD sans motif : le motif est obligatoire (art. 12, loi 2017-05)')
-      }
-      if (fin && motif) {
-        conformes.push('CDD avec terme certain et motif (art. 12, loi 2017-05)')
-      }
-    }
-
-    // Spécifique Apprentissage
-    if (type === 'Apprentissage') {
-      conformes.push('Contrat d’apprentissage — régime spécifique (CCT 2005)')
-    }
-  } else {
-    conformes.push(`Pays de l'entreprise : ${country || 'non précisé'} — règles du Code du travail béninois non appliquées`)
-  }
-
+function creerBrouillon(employee = {}, entreprise = {}) {
   return {
-    ok: ecarts.length === 0,
-    ecarts,
-    conformes,
+    type: employee.contract_type || 'Non précisé',
+    employeur: entreprise.name || employee.enterprises?.name || '',
+    formeEmployeur: entreprise.forme_juridique || employee.enterprises?.forme_juridique || '',
+    adresseEmployeur: entreprise.adresse_postale || employee.enterprises?.adresse_postale || '',
+    capitalEmployeur: entreprise.capital_social || employee.enterprises?.capital_social || '',
+    rccm: entreprise.rccm || employee.enterprises?.rccm || '',
+    representant: '',
+    qualiteRepresentant: '',
+    salarie: [employee.first_name, employee.last_name].filter(Boolean).join(' '),
+    adresseSalarie: employee.adresse_postale || '',
+    nationalite: employee.nationality || '',
+    dateNaissance: employee.date_of_birth || '',
+    lieuNaissance: employee.place_of_birth || '',
+    poste: employee.position || '',
+    fonctions: employee.description_poste || employee.fonctions_responsabilites || '',
+    dateDebut: employee.hire_date || '',
+    lieuTravail: employee.lieu_travail || '',
+    heures: employee.duree_hebdomadaire == null ? '' : String(employee.duree_hebdomadaire),
+    horaires: employee.horaires_travail || '',
+    remuneration: afficherRemuneration(employee, entreprise.devise, ''),
+    periodicitePaiement: employee.periodicite_paiement || '',
+    modePaiement: employee.mode_paiement || '',
+    avantages: employee.primes_avantages || '',
+    conges: '',
+    absences: '',
+    renouvellement: '',
+    periodeEssai: employee.essai_jours == null ? '' : String(employee.essai_jours),
+    preavis: employee.delai_preavis == null ? '' : String(employee.delai_preavis),
+    motifCdd: employee.motif_cdd || '',
+    typeTerme: employee.contract_end_date ? 'date' : 'tache',
+    termeCdd: employee.contract_end_date || '',
+    convention: employee.convention_collective || '',
+    dateSignature: employee.date_signature || '',
+    lieuSignature: employee.lieu_signature || '',
+    clausesComplementaires: '',
   }
 }
 
-/* ═══ CLAUSES PAR TYPE DE CONTRAT ══════════════════════════════════════════════ */
-
-function clausesParType(type, employee, entreprise) {
-  const paysBJ = entreprise?.country_code === 'BJ'
-  const fin = employee.contract_end_date ? jourLisible(employee.contract_end_date) : '—'
-  const motif = employee.motif_cdd || '—'
-  const duree = employee.duree_hebdomadaire || '40'
-  const preavis = employee.delai_preavis || '—'
-
-  switch (type) {
-    case 'CDI':
-      return `
-        <p><strong>1. Nature du contrat.</strong> Le présent contrat est un contrat à durée indéterminée (CDI). Il prend effet à la date d'embauche indiquée ci-dessus et se poursuit jusqu'à sa résiliation par l'une ou l'autre des parties dans les conditions prévues par le Code du travail.</p>
-        ${paysBJ ? `<p><strong>2. Durée hebdomadaire.</strong> ${duree} heures par semaine (durée légale : 40 h, art. 142 du Code du travail béninois).</p>` : ''}
-        ${paysBJ ? `<p><strong>3. Préavis.</strong> ${preavis} (selon la catégorie professionnelle, art. 53 du Code du travail béninois).</p>` : ''}
-        <p><strong>4. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
-      `
-    case 'CDD':
-      return `
-        <p><strong>1. Nature du contrat.</strong> Le présent contrat est un contrat à durée déterminée (CDD). Il prend effet à la date d'embauche et prend fin le ${fin}.</p>
-        <p><strong>2. Motif du CDD.</strong> ${motif} (loi 2017-05, art. 12).</p>
-        ${paysBJ ? `<p><strong>3. Durée hebdomadaire.</strong> ${duree} heures par semaine (durée légale : 40 h, art. 142 du Code du travail béninois).</p>` : ''}
-        ${paysBJ ? `<p><strong>4. Préavis.</strong> ${preavis} (art. 53 du Code du travail béninois).</p>` : ''}
-        ${paysBJ ? `<p><strong>5. Indemnité de fin de contrat.</strong> 6 % de la rémunération totale brute perçue (art. 16 de la loi 2017-05), sauf cas d'exonération.</p>` : ''}
-        <p><strong>6. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
-      `
-    case 'Apprentissage':
-      return `
-        <p><strong>1. Nature du contrat.</strong> Le présent contrat est un contrat d'apprentissage. Il a pour objet de permettre au salarié de suivre une formation en alternance tout en travaillant pour l'employeur.</p>
-        <p><strong>2. Durée.</strong> Le contrat prend effet à la date d'embauche et se termine au terme de la formation.</p>
-        ${paysBJ ? `<p><strong>3. Durée hebdomadaire.</strong> ${duree} heures par semaine (durée légale : 40 h, art. 142 du Code du travail béninois).</p>` : ''}
-        ${paysBJ ? `<p><strong>4. Préavis.</strong> ${preavis} (art. 53 du Code du travail béninois).</p>` : ''}
-        <p><strong>5. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
-      `
-    case 'Stage':
-      return `
-        <p><strong>1. Nature du contrat.</strong> Le présent contrat est une convention de stage. Il n'est pas un contrat de travail au sens du Code du travail.</p>
-        <p><strong>2. Durée.</strong> Le stage prend effet à la date d'embauche et prend fin le ${fin}.</p>
-        <p><strong>3. Gratification.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
-      `
-    case 'Interim':
-      return `
-        <p><strong>1. Nature du contrat.</strong> Le présent contrat est un contrat de travail temporaire (intérim).</p>
-        <p><strong>2. Durée.</strong> Il prend effet à la date d'embauche et prend fin le ${fin}.</p>
-        ${paysBJ ? `<p><strong>3. Durée hebdomadaire.</strong> ${duree} heures par semaine (durée légale : 40 h, art. 142 du Code du travail béninois).</p>` : ''}
-        <p><strong>4. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
-      `
-    case 'Freelance':
-      return `
-        <p><strong>1. Nature du contrat.</strong> Le présent contrat est un contrat de prestation de services (freelance / indépendant). Il ne constitue pas un contrat de travail salarié.</p>
-        <p><strong>2. Objet.</strong> ${employee.position || 'Prestation de services'}.</p>
-        <p><strong>3. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
-      `
-    default:
-      return `
-        <p><strong>1. Nature du contrat.</strong> Type de contrat non précisé. Les parties conviennent d'un contrat de travail dont les conditions sont précisées ci-dessous.</p>
-        <p><strong>2. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
-      `
+function clausesParType(draft, paysBJ) {
+  const p = (titre, texte) => `<p><strong>${echapperHtml(titre)}.</strong> ${echapperHtml(texte || 'À compléter')}</p>`
+  const clauses = [
+    p('Fonction / emploi', draft.poste),
+    p('Fonctions et responsabilités', draft.fonctions),
+    p('Date de prise d’effet', jourLisible(draft.dateDebut)),
+  ]
+  if (draft.type === 'CDD') {
+    const terme = draft.typeTerme === 'date'
+      ? `Date de fin : ${jourLisible(draft.termeCdd) || 'à compléter'}`
+      : draft.typeTerme === 'evenement'
+        ? `Événement futur certain : ${draft.termeCdd || 'à compléter'}`
+        : `Ouvrage ou tâche déterminée : ${draft.termeCdd || 'à compléter'}`
+    clauses.push(p('Durée déterminée', terme))
+    if (draft.motifCdd) clauses.push(p('Motif indiqué par l’employeur', draft.motifCdd))
+    if (draft.renouvellement) clauses.push(p('Renouvellement / non-renouvellement', draft.renouvellement))
+    else if (paysBJ) clauses.push(p('Renouvellement / non-renouvellement', 'À déterminer selon la situation et les dispositions applicables de la loi n° 2017-05, notamment son article 13. Ne pas considérer cette mention comme une clause de renouvellement automatique.'))
+    if (paysBJ) clauses.push(p('Rupture avant le terme', 'La rupture anticipée ne peut intervenir que dans les cas et conditions prévus par la loi n° 2017-05, notamment son article 37. Faire vérifier les modalités applicables avant signature.'))
+    else clauses.push(p('Rupture avant le terme', 'Modalités à compléter et à vérifier selon le droit applicable.'))
+  } else if (draft.type === 'CDI') {
+    clauses.push(p('Nature', 'Contrat à durée indéterminée.'))
+    if (draft.preavis) clauses.push(p('Préavis renseigné', draft.preavis))
+  } else {
+    clauses.push(p('Type indiqué', draft.type))
+    if (draft.typeTerme && draft.termeCdd) clauses.push(p('Durée / terme', draft.termeCdd))
   }
+  clauses.push(p('Lieu de travail', draft.lieuTravail))
+  if (draft.heures) clauses.push(p('Durée hebdomadaire', `${draft.heures} heures`))
+  if (draft.horaires) clauses.push(p('Répartition / horaires', draft.horaires))
+  clauses.push(p('Rémunération convenue', draft.remuneration))
+  clauses.push(p('Modalités de paiement', [draft.periodicitePaiement, draft.modePaiement].filter(Boolean).join(' — ')))
+  if (draft.avantages) clauses.push(p('Primes et avantages convenus', draft.avantages))
+  clauses.push(p('Congés et absences', [draft.conges, draft.absences && `Absences : ${draft.absences}`].filter(Boolean).join(' — ')))
+  if (draft.periodeEssai) clauses.push(p('Période d’essai écrite', `${draft.periodeEssai} jours, sous réserve des dispositions applicables`))
+  if (draft.convention) clauses.push(p('Convention collective indiquée', draft.convention))
+  clauses.push(p('Égalité et non-discrimination', 'Les parties s’engagent à respecter les règles applicables en matière d’égalité et de non-discrimination au travail.'))
+  if (draft.clausesComplementaires) clauses.push(p('Clauses complémentaires proposées par l’employeur', draft.clausesComplementaires))
+  clauses.push(p('Accord des parties et modifications', 'Le présent document constitue le projet d’accord entre les parties. Toute modification doit être formalisée conformément aux règles applicables et acceptée par les parties.'))
+  return clauses.join('')
 }
 
 export default function ContratModal({
@@ -183,13 +139,15 @@ export default function ContratModal({
   const [ouvert, setOuvert] = useState(true)
   const [rhVaultOpen, setRhVaultOpen] = useState(false)
   const [pdfReady, setPdfReady] = useState(false)
+  const [pdfGenerating, setPdfGenerating] = useState(false)
   const [pdfBlob, setPdfBlob] = useState(null)
   const [depotEnCours, setDepotEnCours] = useState(false)
   const [depotOk, setDepotOk] = useState(false)
-  const [conformite, setConformite] = useState(null)
+  const [brouillon, setBrouillon] = useState(() => creerBrouillon(employee, entreprise))
 
   const adminLocal = useMemo(() => lireAdminLocal(), [])
   const contratRef = useRef(null)
+  const pdfRequest = useRef(0)
 
   /* Recharger l'employé complet depuis Supabase (toutes les colonnes,
      incl. champs légaux BJ) car la liste /contrats ne sélectionne que
@@ -198,19 +156,20 @@ export default function ContratModal({
   const [employeeComplet, setEmployeeComplet] = useState(employee)
 
   /* Utiliser l'employé rechargé (plus complet) si disponible */
-  const emp = employeeComplet || employee
+  const employeeId = employee?.id
+  const emp = employeeComplet?.id === employeeId ? employeeComplet : employee
 
-  const typeContrat = emp?.contract_type || 'Non précisé'
+  const typeContrat = brouillon.type || 'Non précisé'
 
   useEffect(() => {
     let vivant = true
-    if (!emp?.id) return
+    if (!employeeId) return () => { vivant = false }
     const chargerEmployeComplet = async () => {
       try {
         const { data, error } = await supabase
           .from('employees')
           .select('*, enterprises(id, name, devise, country_code)')
-          .eq('id', emp.id)
+          .eq('id', employeeId)
           .maybeSingle()
         if (!vivant) return
         if (error) throw error
@@ -221,17 +180,34 @@ export default function ContratModal({
     }
     chargerEmployeComplet()
     return () => { vivant = false }
-  }, [emp?.id])
+  }, [employeeId])
 
   useEffect(() => {
-    setConformite(verifierConformiteBenin(emp, entreprise))
+    setBrouillon(creerBrouillon(emp, entreprise))
+    pdfRequest.current += 1
+    setPdfBlob(null)
+    setPdfReady(false)
+    setPdfGenerating(false)
   }, [emp, entreprise])
+
+  const modifierBrouillon = (champ, valeur) => {
+    setBrouillon((current) => ({ ...current, [champ]: valeur }))
+    pdfRequest.current += 1
+    setPdfBlob(null)
+    setPdfReady(false)
+    setPdfGenerating(false)
+    setDepotOk(false)
+  }
 
   /* ═══ GÉNÉRATION PDF ═════════════════════════════════════════════════════════ */
 
   const genererPDF = useCallback(() => {
     const element = contratRef.current
     if (!element) return
+    const requestId = ++pdfRequest.current
+    setPdfReady(false)
+    setPdfBlob(null)
+    setPdfGenerating(true)
 
     const options = {
       margin: 10,
@@ -246,18 +222,18 @@ export default function ContratModal({
       .from(element)
       .toPdf()
       .then((pdf) => {
+        if (requestId !== pdfRequest.current) return
         const blob = pdf.output('blob')
         setPdfBlob(blob)
         setPdfReady(true)
       })
       .catch((err) => {
-        console.error('Erreur génération PDF:', err)
+        if (requestId === pdfRequest.current) console.error('Erreur génération PDF:', err)
+      })
+      .finally(() => {
+        if (requestId === pdfRequest.current) setPdfGenerating(false)
       })
   }, [emp])
-
-  useEffect(() => {
-    if (ouvert) genererPDF()
-  }, [ouvert, genererPDF])
 
   /* ═══ DÉPÔT COFFRE FORT ══════════════════════════════════════════════════════ */
 
@@ -312,9 +288,20 @@ export default function ContratModal({
     if (onClose) onClose()
   }
 
-  const nom = [emp?.first_name, emp?.last_name].filter(Boolean).join(' ') || 'Salarié sans nom'
-  const devise = entreprise?.devise || 'XOF'
+  const nom = brouillon.salarie || 'Salarié sans nom'
   const paysBJ = entreprise?.country_code === 'BJ'
+  const pointsACompleter = [
+    ['Identité de l’employeur', brouillon.employeur],
+    ['Représentant et qualité', brouillon.representant && brouillon.qualiteRepresentant],
+    ['Adresse du siège', brouillon.adresseEmployeur],
+    ['Identité et adresse du salarié', brouillon.salarie && brouillon.adresseSalarie],
+    ['Poste et fonctions', brouillon.poste && brouillon.fonctions],
+    ['Date de prise d’effet', brouillon.dateDebut],
+    ['Lieu de travail', brouillon.lieuTravail],
+    ['Rémunération', brouillon.remuneration],
+    ['Périodicité et mode de paiement', brouillon.periodicitePaiement && brouillon.modePaiement],
+    ...(brouillon.type === 'CDD' ? [['Terme du CDD', brouillon.termeCdd]] : []),
+  ].filter(([, valeur]) => !String(valeur || '').trim()).map(([libelle]) => libelle)
 
   if (!ouvert) return null
 
@@ -354,12 +341,12 @@ export default function ContratModal({
                 <span className="contrat-valeur">{nom}</span>
               </div>
               <div className="contrat-champ">
-                <label>Matricule</label>
-                <span className="contrat-valeur">{emp?.matricule || '—'}</span>
+                <label>Adresse personnelle</label>
+                <span className="contrat-valeur">{brouillon.adresseSalarie || 'À compléter'}</span>
               </div>
               <div className="contrat-champ">
                 <label>Poste</label>
-                <span className="contrat-valeur">{emp?.position || '—'}</span>
+                <span className="contrat-valeur">{brouillon.poste || 'À compléter'}</span>
               </div>
               <div className="contrat-champ">
                 <label>Type de contrat</label>
@@ -369,95 +356,115 @@ export default function ContratModal({
               </div>
               <div className="contrat-champ">
                 <label>Date d'embauche</label>
-                <span className="contrat-valeur">{jourLisible(emp?.hire_date) || '—'}</span>
+                <span className="contrat-valeur">{jourLisible(brouillon.dateDebut) || 'À compléter'}</span>
               </div>
               <div className="contrat-champ">
                 <label>Date de fin</label>
                 <span className="contrat-valeur">
-                  {typeContrat === 'CDD' ? (jourLisible(emp?.contract_end_date) || '—') : '— (CDI)'}
+                  {typeContrat === 'CDD' ? (brouillon.typeTerme === 'date' ? (jourLisible(brouillon.termeCdd) || 'À compléter') : brouillon.termeCdd || 'À compléter') : '—'}
                 </span>
               </div>
               <div className="contrat-champ">
                 <label>Rémunération brute</label>
-                <span className="contrat-valeur">{afficherRemuneration(emp, devise)}</span>
+                <span className="contrat-valeur">{brouillon.remuneration || 'À compléter'}</span>
               </div>
             </div>
 
-            {/* Aperçu du contrat généré */}
+            <aside className="contrat-controle-informatif" role="status" aria-live="polite">
+              <strong>{pointsACompleter.length ? 'Informations à compléter' : 'Mentions principales renseignées'}</strong>
+              {pointsACompleter.length > 0 && <span> : {pointsACompleter.join(' · ')}.</span>}
+              <p>Ce contrôle porte uniquement sur la présence de certains champs. Il ne vérifie ni la légalité des clauses ni la conformité du contrat. Faites relire le document au regard des textes béninois applicables et de la convention collective avant signature.</p>
+            </aside>
+            <section className="contrat-editeur" aria-labelledby="contrat-editeur-titre">
+              <h3 id="contrat-editeur-titre">Modifier le brouillon avant génération</h3>
+              <p>Ces modifications restent dans ce brouillon et ne changent pas la fiche salarié. Relisez les clauses et complétez les champs manquants avant de générer le PDF.</p>
+              <div className="contrat-editeur-grille">
+                <label>Type de contrat<select value={brouillon.type} onChange={(e) => modifierBrouillon('type', e.target.value)}>
+                  {!['CDI', 'CDD', 'Apprentissage', 'Stage', 'Interim', 'Freelance'].includes(brouillon.type) && <option value={brouillon.type}>{brouillon.type}</option>}
+                  <option value="CDI">CDI</option><option value="CDD">CDD</option><option value="Apprentissage">Apprentissage</option><option value="Stage">Convention de stage</option><option value="Interim">Intérim</option><option value="Freelance">Prestation / indépendant</option>
+                </select></label>
+                <label>Employeur<input value={brouillon.employeur} maxLength={200} onChange={(e) => modifierBrouillon('employeur', e.target.value)} /></label>
+                <label>Forme juridique<input value={brouillon.formeEmployeur} maxLength={120} onChange={(e) => modifierBrouillon('formeEmployeur', e.target.value)} placeholder="Facultatif" /></label>
+                <label>Capital social<input value={brouillon.capitalEmployeur} maxLength={120} onChange={(e) => modifierBrouillon('capitalEmployeur', e.target.value)} placeholder="Le cas échéant, selon la forme juridique" /></label>
+                <label>RCCM / immatriculation<input value={brouillon.rccm} maxLength={120} onChange={(e) => modifierBrouillon('rccm', e.target.value)} placeholder="Facultatif" /></label>
+                <label>Adresse du siège<textarea rows={2} maxLength={500} value={brouillon.adresseEmployeur} onChange={(e) => modifierBrouillon('adresseEmployeur', e.target.value)} /></label>
+                <label>Représentant de l’employeur<input value={brouillon.representant} maxLength={200} onChange={(e) => modifierBrouillon('representant', e.target.value)} placeholder="À compléter" /></label>
+                <label>Qualité du représentant<input value={brouillon.qualiteRepresentant} maxLength={120} onChange={(e) => modifierBrouillon('qualiteRepresentant', e.target.value)} placeholder="Ex. gérant" /></label>
+                <label>Nom du salarié<input value={brouillon.salarie} maxLength={200} onChange={(e) => modifierBrouillon('salarie', e.target.value)} /></label>
+                <label>Adresse personnelle du salarié<textarea rows={2} maxLength={500} value={brouillon.adresseSalarie} onChange={(e) => modifierBrouillon('adresseSalarie', e.target.value)} placeholder="À compléter" /></label>
+                <label>Nationalité<input value={brouillon.nationalite} maxLength={120} onChange={(e) => modifierBrouillon('nationalite', e.target.value)} /></label>
+                <label>Date de naissance<input type="date" value={brouillon.dateNaissance} onChange={(e) => modifierBrouillon('dateNaissance', e.target.value)} /></label>
+                <label>Lieu de naissance<input value={brouillon.lieuNaissance} maxLength={200} onChange={(e) => modifierBrouillon('lieuNaissance', e.target.value)} /></label>
+                <label>Poste / fonction<input value={brouillon.poste} maxLength={200} onChange={(e) => modifierBrouillon('poste', e.target.value)} /></label>
+                <label>Fonctions et responsabilités<textarea rows={3} maxLength={2000} value={brouillon.fonctions} onChange={(e) => modifierBrouillon('fonctions', e.target.value)} placeholder="Décrire les missions principales" /></label>
+                <label>Date de prise d’effet<input type="date" value={brouillon.dateDebut} onChange={(e) => modifierBrouillon('dateDebut', e.target.value)} /></label>
+                <label>Lieu de travail<input value={brouillon.lieuTravail} maxLength={300} onChange={(e) => modifierBrouillon('lieuTravail', e.target.value)} /></label>
+                {brouillon.type === 'CDD' && <>
+                  <label>Type de terme<select value={brouillon.typeTerme} onChange={(e) => modifierBrouillon('typeTerme', e.target.value)}><option value="date">Date de fin précise</option><option value="evenement">Événement futur certain</option><option value="tache">Ouvrage ou tâche déterminée</option></select></label>
+                  <label>{brouillon.typeTerme === 'date' ? 'Date de fin' : brouillon.typeTerme === 'evenement' ? 'Événement déterminant le terme' : 'Ouvrage ou tâche déterminée'}{brouillon.typeTerme === 'date' ? <input type="date" value={brouillon.termeCdd} onChange={(e) => modifierBrouillon('termeCdd', e.target.value)} /> : <textarea rows={2} maxLength={500} value={brouillon.termeCdd} onChange={(e) => modifierBrouillon('termeCdd', e.target.value)} />}</label>
+                  <label>Motif indiqué par l’employeur<input value={brouillon.motifCdd} maxLength={500} onChange={(e) => modifierBrouillon('motifCdd', e.target.value)} placeholder="À renseigner si pertinent" /></label>
+                  <label>Renouvellement / non-renouvellement<textarea rows={2} maxLength={1000} value={brouillon.renouvellement} onChange={(e) => modifierBrouillon('renouvellement', e.target.value)} placeholder="À préciser pour ce contrat, après vérification juridique" /></label>
+                </>}
+                <label>Durée hebdomadaire (heures)<input type="number" min="1" max="168" value={brouillon.heures} onChange={(e) => modifierBrouillon('heures', e.target.value)} /></label>
+                <label>Répartition / horaires<textarea rows={2} maxLength={500} value={brouillon.horaires} onChange={(e) => modifierBrouillon('horaires', e.target.value)} /></label>
+                <label>Rémunération convenue<input value={brouillon.remuneration} maxLength={250} onChange={(e) => modifierBrouillon('remuneration', e.target.value)} /></label>
+                <label>Périodicité de paiement<input value={brouillon.periodicitePaiement} maxLength={120} onChange={(e) => modifierBrouillon('periodicitePaiement', e.target.value)} placeholder="À préciser" /></label>
+                <label>Mode de paiement<input value={brouillon.modePaiement} maxLength={120} onChange={(e) => modifierBrouillon('modePaiement', e.target.value)} placeholder="À préciser" /></label>
+                <label>Primes et avantages<textarea rows={2} maxLength={500} value={brouillon.avantages} onChange={(e) => modifierBrouillon('avantages', e.target.value)} /></label>
+                <label>Congés<textarea rows={2} maxLength={500} value={brouillon.conges} onChange={(e) => modifierBrouillon('conges', e.target.value)} placeholder="Droits applicables, à faire vérifier" /></label>
+                <label>Absences et modalités de signalement<textarea rows={2} maxLength={500} value={brouillon.absences} onChange={(e) => modifierBrouillon('absences', e.target.value)} placeholder="Règles et justificatifs applicables, sans réduire les droits légaux" /></label>
+                <label>Période d’essai (jours)<input type="number" min="1" max="365" value={brouillon.periodeEssai} onChange={(e) => modifierBrouillon('periodeEssai', e.target.value)} /></label>
+                {brouillon.type === 'CDI' && <label>Préavis convenu / à vérifier<input value={brouillon.preavis} maxLength={120} onChange={(e) => modifierBrouillon('preavis', e.target.value)} /></label>}
+                <label>Convention collective indiquée<input value={brouillon.convention} maxLength={200} onChange={(e) => modifierBrouillon('convention', e.target.value)} /></label>
+                <label>Lieu de signature<input value={brouillon.lieuSignature} maxLength={200} onChange={(e) => modifierBrouillon('lieuSignature', e.target.value)} /></label>
+                <label>Date de signature<input type="date" value={brouillon.dateSignature} onChange={(e) => modifierBrouillon('dateSignature', e.target.value)} /></label>
+                <label className="is-full">Clauses complémentaires<textarea rows={4} maxLength={4000} value={brouillon.clausesComplementaires} onChange={(e) => modifierBrouillon('clausesComplementaires', e.target.value)} placeholder="Texte complémentaire convenu par les parties, à faire relire." /></label>
+              </div>
+            </section>
+
+            {/* Aperçu du brouillon : il n’est pas présenté comme un contrat signé. */}
             <div className="contrat-apercu" ref={contratRef}>
+              <p className="contrat-brouillon-avertissement">BROUILLON À RELIRE — non signé et non certifié conforme</p>
               <div className="contrat-doc-en-tete">
                 <div className="contrat-doc-entreprise">
-                  <strong>{entreprise?.name || 'Entreprise'}</strong>
-                  <br />
-                  {entreprise?.country_code === 'BJ' && <span>République du Bénin</span>}
+                  <strong>{brouillon.employeur || 'Employeur à compléter'}</strong><br />
+                  {brouillon.formeEmployeur && <span>{brouillon.formeEmployeur}<br /></span>}
+                  {brouillon.capitalEmployeur && <span>Au capital de {brouillon.capitalEmployeur}<br /></span>}
+                  {brouillon.adresseEmployeur || 'Adresse du siège à compléter'}<br />
+                  {brouillon.rccm && <span>RCCM : {brouillon.rccm}<br /></span>}
+                  {paysBJ && <span>République du Bénin</span>}
                 </div>
                 <div className="contrat-doc-titre">
                   <h1>CONTRAT DE TRAVAIL</h1>
                   <span className="contrat-doc-type">{typeContrat}</span>
                 </div>
               </div>
-
               <div className="contrat-doc-corps">
                 <p>
-                  Entre soussigné(e) :<br />
-                  <strong>{entreprise?.name || "L'employeur"}</strong>, dont le siège social est situé à <strong>{emp?.lieu_travail || '—'}</strong>,<br />
-                  représenté(e) par <strong>{adminLocal?.first_name || ''} {adminLocal?.last_name || ''}</strong>,
-                  d'une part,<br /><br />
-                  Et :<br />
-                  <strong>{nom}</strong>, matricule <strong>{emp?.matricule || '—'}</strong>,
-                  demeurant <strong>{emp?.lieu_travail || '—'}</strong>,<br />
-                  de nationalité <strong>{emp?.nationality || '—'}</strong>, né(e) le
-                  <strong>{jourLisible(emp?.date_of_birth) || '—'}</strong> à
-                  <strong>{emp?.place_of_birth || '—'}</strong>,<br />
-                  d'autre part.<br /><br />
+                  Entre <strong>{brouillon.employeur || 'l’employeur à compléter'}</strong>
+                  {brouillon.formeEmployeur ? `, ${brouillon.formeEmployeur}` : ''}
+                  {brouillon.capitalEmployeur ? `, au capital de ${brouillon.capitalEmployeur}` : ''}
+                  {brouillon.adresseEmployeur ? `, dont le siège est situé à ${brouillon.adresseEmployeur}` : ', siège à compléter'}
+                  {brouillon.rccm ? `, immatriculé(e) au RCCM ${brouillon.rccm}` : ''},<br />
+                  représenté(e) par <strong>{brouillon.representant || 'À compléter'}</strong>
+                  {brouillon.qualiteRepresentant ? `, agissant en qualité de ${brouillon.qualiteRepresentant}` : ''}, d’une part ;<br /><br />
+                  Et <strong>{nom}</strong>
+                  {brouillon.adresseSalarie ? `, demeurant à ${brouillon.adresseSalarie}` : ', adresse à compléter'}
+                  {brouillon.nationalite ? `, de nationalité ${brouillon.nationalite}` : ''}
+                  {brouillon.dateNaissance ? `, né(e) le ${jourLisible(brouillon.dateNaissance)}` : ''}
+                  {brouillon.lieuNaissance ? ` à ${brouillon.lieuNaissance}` : ''}, d’autre part.<br /><br />
                   Il est convenu ce qui suit :
                 </p>
-
-                <div className="contrat-doc-clauses" dangerouslySetInnerHTML={{ __html: clausesParType(typeContrat, emp, entreprise) }} />
-
-                <p>
-                  Fait à <strong>{emp?.lieu_signature || '—'}</strong>, le
-                  <strong>{jourLisible(emp?.date_signature) || new Date().toLocaleDateString('fr-FR')}</strong>.
-                </p>
-
+                <div className="contrat-doc-clauses" dangerouslySetInnerHTML={{ __html: clausesParType(brouillon, paysBJ) }} />
+                <p>Fait à <strong>{brouillon.lieuSignature || 'lieu à compléter'}</strong>, le <strong>{jourLisible(brouillon.dateSignature) || 'date à compléter'}</strong>.</p>
                 <div className="contrat-doc-signatures">
-                  <div className="contrat-doc-signature">
-                    <p>Pour l'employeur,</p>
-                    <br /><br />
-<strong>{entreprise?.name || "L'employeur"}</strong>
-                  </div>
-                  <div className="contrat-doc-signature">
-                    <p>Le salarié,</p>
-                    <br /><br />
-                    <strong>{nom}</strong>
-                  </div>
+                  <div className="contrat-doc-signature"><p>Pour l’employeur,</p><br /><br /><strong>{brouillon.representant || 'Nom et qualité à compléter'}</strong></div>
+                  <div className="contrat-doc-signature"><p>Le salarié,</p><br /><br /><strong>{nom}</strong></div>
                 </div>
               </div>
             </div>
 
-            {/* Indicateur de conformité Bénin */}
-            {conformite && (
-              <div className={`contrat-conformite ${conformite.ok ? 'contrat-conformite--ok' : 'contrat-conformite--ecart'}`}>
-                {conformite.ok ? (
-                  <>
-                    <CheckCircle2 size={16} aria-hidden="true" />
-                    <span>Conforme aux exigences légales Bénin</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle size={16} aria-hidden="true" />
-                    <span>Écart(s) détecté(s) vs loi Bénin</span>
-                  </>
-                )}
-                <button
-                  type="button"
-                  className="contrat-conformite-detail"
-                  onClick={() => {}}
-                >
-                  {conformite.ok ? `(${conformite.conformes.length} point${conformite.conformes.length > 1 ? 's' : ''} vérifié${conformite.conformes.length > 1 ? 's' : ''})` : `(${conformite.ecarts.length} écart${conformite.ecarts.length > 1 ? 's' : ''})`}
-                </button>
-              </div>
-            )}
+            <p className="contrat-brouillon-note">Le modèle reprend les rubriques du modèle de référence, mais ne vaut pas validation juridique. Vérifiez les mentions et clauses applicables à votre situation avant signature.</p>
           </div>
 
           <footer className="contrat-modal-footer">
@@ -465,11 +472,11 @@ export default function ContratModal({
               <button
                 type="button"
                 className="contrat-bouton contrat-bouton--secondaire"
-                onClick={telechargerPDF}
-                disabled={!pdfReady}
+                onClick={pdfReady ? telechargerPDF : genererPDF}
+                disabled={pdfGenerating}
               >
                 <Download size={16} aria-hidden="true" />
-                {pdfReady ? 'Télécharger le PDF' : 'Génération…'}
+                {pdfGenerating ? 'Génération…' : pdfReady ? 'Télécharger le PDF' : 'Générer le PDF'}
               </button>
               <button
                 type="button"
