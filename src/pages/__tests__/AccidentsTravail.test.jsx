@@ -276,8 +276,8 @@ it('ouvre directement la saisie préremplie depuis la fiche salarié', async () 
   const reperes = saisie.querySelector('[aria-labelledby="acc-cnss-reperes-titre"]')
   expect(reperes.textContent).toContain('EN-NOUS')
   expect(reperes.textContent).toContain('BIYOKILA Hippo')
-  expect(reperes.textContent).toContain('ne remplit ni n’envoie')
-  expect(reperes.querySelector('a').href).toBe('https://cnss.bj/wp-content/uploads/2019/11/AT_d%C3%A9claration_AT.pdf')
+  expect(reperes.textContent).toContain('La date et les faits ci-dessous seront conservés')
+  expect(reperes.querySelector('a').getAttribute('href')).toContain('documents-cnss/declaration-accident-travail-bj.pdf')
   const select = saisie.querySelector('select')
   await act(async () => {
     select.value = 's2'
@@ -322,4 +322,20 @@ it('refuse une entreprise initiale inaccessible au lieu d’en choisir une autre
   await act(async () => root.render(<AccidentsTravail enModale entrepriseInitiale="inconnue" salarieInitial="s1" ouvrirFormulaire onClose={() => {}} />))
   await vi.waitFor(() => expect(document.body.textContent).toContain('Cette entreprise n’est pas accessible'))
   expect(document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')).toBeNull()
+})
+
+it('permet de préparer le PDF depuis un accident déjà enregistré au Bénin', async () => {
+  await monter()
+  const boutons = [...document.querySelectorAll('button')].filter(b => b.textContent.includes('Préparer le PDF CNSS'))
+  expect(boutons).toHaveLength(2)
+  await act(async () => boutons[0].click())
+  const dialogue = document.querySelector('#acc-pdf-cnss-titre').closest('[role="dialog"]')
+  expect(dialogue.textContent).toContain('Préparer le PDF CNSS')
+  expect(dialogue.textContent).toContain('pas le registre')
+})
+
+it('ne propose pas le PDF béninois pour un autre pays', async () => {
+  pays = 'CG'
+  await monter()
+  expect([...document.querySelectorAll('button')].some(b => b.textContent.includes('Préparer le PDF CNSS'))).toBe(false)
 })

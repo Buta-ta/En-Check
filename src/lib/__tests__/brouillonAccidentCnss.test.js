@@ -21,7 +21,7 @@ describe('Brouillon CNSS local', () => {
   it('ne transforme pas les champs inconnus en réponse négative', () => {
     const texte = texteBrouillonAccidentCnss()
     expect(texte).toContain('Autres victimes : Non renseigné / à vérifier')
-    expect(texte).toContain('Rapport de police ou gendarmerie et auteur : Non renseigné / à vérifier')
+    expect(texte).toContain('Rapport de police ou gendarmerie : Non renseigné / à vérifier')
     expect(new Set(CHAMPS_COMPLEMENTAIRES_CNSS.map(c => c.cle)).size).toBe(CHAMPS_COMPLEMENTAIRES_CNSS.length)
   })
 })

@@ -40,8 +40,8 @@ describe('Préparation locale des identités du modèle CNSS', () => {
 
   it('ne fabrique pas sexe, pays d’origine ni ancienneté professionnelle', () => {
     const r = preparerIdentitesAccidentCnss(contexte)
-    expect(r.victime).not.toHaveProperty('sexe')
-    expect(r.victime).not.toHaveProperty('paysOrigine')
+    expect(r.victime.sexe.valeur).toBeNull()
+    expect(r.victime.paysOrigine.valeur).toBeNull()
     expect(r.victime).not.toHaveProperty('ancienneteProfession')
   })
 })

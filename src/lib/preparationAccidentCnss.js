@@ -34,6 +34,7 @@ export function preparerIdentitesAccidentCnss({ entrepriseId, employeeId, entrep
   return {
     employeur: {
       nom: candidat(entrepriseValide && entreprise.name, 'fiche employeur : nom', entStatut),
+      profession: candidat(entrepriseValide && entreprise.sector, 'secteur · profession à vérifier', entStatut),
       adressePostale: candidat(entrepriseValide && entreprise.adresse_postale, 'fiche employeur : adresse postale', entStatut),
       telephone: candidat(entrepriseValide && entreprise.telephone, 'fiche employeur : téléphone', entStatut),
       numeroCnss: conflitNumero
@@ -45,6 +46,10 @@ export function preparerIdentitesAccidentCnss({ entrepriseId, employeeId, entrep
       prenoms: candidat(employeeValide && employee.first_name, 'fiche salarié : prénoms', empStatut),
       naissance: candidat(employeeValide && employee.date_of_birth, 'fiche salarié : date de naissance', empStatut),
       embauche: candidat(employeeValide && employee.hire_date, 'fiche salarié : date d’embauche', empStatut),
+      numeroCnss: candidat(employeeValide && employee.cnps_number, 'fiche salarié : numéro social', empStatut),
+      sexe: candidat(employeeValide && employee.gender, 'genre de la fiche · sexe à vérifier', empStatut),
+      paysOrigine: candidat(employeeValide && employee.nationality, 'nationalité · origine à vérifier', empStatut),
+      qualification: candidat(employeeValide && employee.classification, 'classification · qualification à vérifier', empStatut),
       profession: candidat(employeeValide && employee.position, 'fiche salarié : poste, profession à confirmer', empStatut),
       adressePostale: candidat(employeeValide && employee.adresse_postale, 'fiche salarié : adresse postale', empStatut),
     },
