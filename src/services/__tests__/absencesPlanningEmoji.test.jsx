@@ -12,7 +12,8 @@ import path from 'node:path'
 const ROOT = path.resolve(import.meta.dirname, '../../..')
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
-const planningSrc = lire('src/pages/Planning.jsx')
+// La résolution de case a été extraite de Planning.jsx vers resolutionCase.js (même logique).
+const planningSrc = lire('src/pages/Planning.jsx') + '\n' + lire('src/components/planning/resolutionCase.js')
 const calendrierSrc = lire('src/components/AbsencesCalendrier.jsx')
 const constantesSrc = lire('src/constants/motifsAbsence.js')
 
