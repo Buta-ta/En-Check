@@ -234,6 +234,7 @@ describe('coffre RH — maquette retenue et demandes globales', () => {
 describe('coffre RH — fidélité et protections de la nouvelle structure', () => {
   it('ouvre le coffre par défaut, en tableau, avec ses dossiers et uniquement des toggles', async () => {
     await render({ initialTab: 'vault' })
+    expect(query('.hrv-modal').classList.contains('hrv-modal--vault')).toBe(true)
     expect(query('[role="tab"][aria-selected="true"]').textContent).toBe('Coffre de l’entreprise')
     expect(query('.hrv-folder-nav').textContent).toContain('Contrats')
     expect(query('.hrv-document-table')).toBeTruthy()
