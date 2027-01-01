@@ -135,11 +135,12 @@ function ChampInline({ field, value, suffix = '', onChange, source, sourceStatus
       : <input autoFocus maxLength={500} type={inputType} value={value || ''} onChange={(e) => onChange(e.target.value)} />}
     <button type="button" onClick={() => setEdition(false)} data-html2canvas-ignore="true">Terminé</button>
   </span>
-  if (!plein && source && sourceStatus !== 'ok') return <button type="button" className="contrat-lien-fiche" onClick={() => onOpenSource?.(source)} data-html2canvas-ignore="true">{sourceStatus === 'loading' ? 'Lecture de la fiche…' : 'Vérifier dans la fiche'}</button>
+  if (!plein && source && sourceStatus !== 'ok') return <button type="button" className="contrat-lien-fiche" onClick={() => onOpenSource?.(field)} data-html2canvas-ignore="true">{sourceStatus === 'loading' ? 'Lecture de la fiche…' : 'Vérifier dans la fiche'}</button>
   if (!plein) return <button type="button" className="contrat-info-manquante" onClick={() => setEdition(true)} data-html2canvas-ignore="true">Information manquante — cliquer pour compléter</button>
   return <>
     <span>{affichage}{suffix}</span>
-    {source && onOpenSource && <button type="button" className="contrat-lien-fiche" onClick={() => onOpenSource(source)} data-html2canvas-ignore="true">Modifier dans la fiche {source === 'employer' ? 'employeur' : 'salarié'}</button>}
+    <button type="button" className="contrat-lien-fiche" onClick={() => setEdition(true)} data-html2canvas-ignore="true">Modifier le brouillon</button>
+    {source && onOpenSource && <button type="button" className="contrat-lien-fiche" onClick={() => onOpenSource(field)} data-html2canvas-ignore="true">Ouvrir le champ dans la fiche {source === 'employer' ? 'employeur' : 'salarié'}</button>}
   </>
 }
 
