@@ -273,6 +273,25 @@ it('ouvre directement la saisie préremplie depuis la fiche salarié', async () 
   const saisie = document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')
   expect(saisie.querySelector('select').value).toBe('s1')
   expect(saisie.textContent).toContain('ne transmet aucune déclaration')
+  const reperes = saisie.querySelector('[aria-labelledby="acc-cnss-reperes-titre"]')
+  expect(reperes.textContent).toContain('EN-NOUS')
+  expect(reperes.textContent).toContain('BIYOKILA Hippo')
+  expect(reperes.textContent).toContain('ne remplit ni n’envoie')
+  expect(reperes.querySelector('a').href).toBe('https://cnss.bj/wp-content/uploads/2019/11/AT_d%C3%A9claration_AT.pdf')
+  const select = saisie.querySelector('select')
+  await act(async () => {
+    select.value = 's2'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(reperes.textContent).toContain('BAYLE Emma')
+  expect(reperes.textContent).not.toContain('BIYOKILA Hippo')
+})
+
+it('ne propose pas le modèle CNSS béninois pour une autre fiche pays', async () => {
+  pays = 'CG'
+  await act(async () => root.render(<AccidentsTravail enModale entrepriseInitiale="ent-1" salarieInitial="s1" ouvrirFormulaire onClose={() => {}} />))
+  await vi.waitFor(() => expect(document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')).toBeTruthy())
+  expect(document.body.querySelector('[aria-labelledby="acc-cnss-reperes-titre"]')).toBeNull()
 })
 
 it('ouvre un vrai dialogue centré pour saisir un accident sans inventer de date', async () => {
