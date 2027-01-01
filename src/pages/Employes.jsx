@@ -2433,6 +2433,8 @@ export default function Employes() {
               setContratOuvert(false)
               setContratEmployee(null)
             }}
+            onOpenEmployeeFiche={() => setContratOuvert(false)}
+            onOpenEmployerFiche={() => { setContratOuvert(false); navigate('/mon-entreprise?ouvrir=fiche-employeur') }}
           />
         )}
 

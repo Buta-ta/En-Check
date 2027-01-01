@@ -3,23 +3,30 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const html2pdfMock = vi.hoisted(() => vi.fn())
+const profilPaieMock = vi.hoisted(() => ({ current: null }))
 vi.mock('html2pdf.js', () => ({ default: html2pdfMock }))
-vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }))
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    from: vi.fn((table) => {
+      const query = {
+        select() { return query },
+        eq() { return query },
+        maybeSingle: async () => ({ data: table === 'employee_payroll_profiles' ? profilPaieMock.current : null, error: null }),
+      }
+      return query
+    }),
+  },
+}))
 vi.mock('../../services/employeeHrDocuments', () => ({ ajouterDocumentRh: vi.fn() }))
 vi.mock('../EnterpriseHrVaultModal', () => ({ default: () => null }))
 vi.mock('../PageCulturalBand', () => ({ default: () => null }))
 import ContratModal from '../ContratModal'
 
 let root, host
-const getInput = (title) => {
-  const label = [...host.querySelectorAll('.contrat-editeur label')]
-    .find((item) => item.firstChild?.textContent?.trim() === title)
-  return label?.querySelector('input,textarea,select')
-}
-
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   html2pdfMock.mockReset()
+  profilPaieMock.current = { payment_method: 'virement_bancaire', payment_frequency: 'monthly' }
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -30,30 +37,43 @@ afterEach(async () => {
   delete globalThis.IS_REACT_ACT_ENVIRONMENT
 })
 
-it('préremplit l’adresse personnelle distincte du lieu de travail et permet de modifier le brouillon', async () => {
+it('place la donnée manquante sur la ligne du contrat et ouvre un champ inline au clic', async () => {
   const employee = {
-    first_name: 'Awa', last_name: 'HOUNKPE', contract_type: 'CDD',
+    id: 'emp-1', enterprise_id: 'ent', first_name: 'Awa', last_name: 'HOUNKPE', contract_type: 'CDD',
     adresse_postale: 'Rue des Manguiers, Cotonou', lieu_travail: 'Zone portuaire',
     hire_date: '2026-01-12', contract_end_date: '2026-12-31',
     salary_type: 'monthly', salaire_base: 180000,
   }
-  await act(async () => root.render(<ContratModal employee={employee} entreprise={{ id: 'ent', name: 'Atelier Bénin', country_code: 'BJ', devise: 'XOF' }} />))
+  const onOpenEmployeeFiche = vi.fn()
+  const onOpenEmployerFiche = vi.fn()
+  await act(async () => root.render(<ContratModal employee={employee} entreprise={{ id: 'ent', name: 'Atelier Bénin', country_code: 'BJ', devise: 'XOF', adresse_postale: '12 rue du Port' }} onOpenEmployeeFiche={onOpenEmployeeFiche} onOpenEmployerFiche={onOpenEmployerFiche} />))
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
 
-  expect(getInput('Adresse personnelle du salarié').value).toBe('Rue des Manguiers, Cotonou')
+  expect(host.querySelector('.contrat-editeur')).toBeNull()
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Rue des Manguiers, Cotonou')
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Zone portuaire')
-  expect(host.querySelector('.contrat-apercu').textContent).toContain('Fonctions et responsabilités')
-  expect(host.querySelector('.contrat-apercu').textContent).toContain('Modalités de paiement')
-  expect(host.textContent).toContain('Informations à compléter')
-  expect(host.textContent).toContain('ne vérifie ni la légalité des clauses')
-  expect(host.textContent).toContain('BROUILLON À RELIRE')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('Mensuelle')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('Virement bancaire')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('BROUILLON À RELIRE')
+  expect(host.querySelectorAll('.contrat-info-manquante').length).toBeGreaterThan(0)
   expect(html2pdfMock).not.toHaveBeenCalled()
+  const lienEmploye = [...host.querySelectorAll('.contrat-lien-fiche')].find((bouton) => bouton.textContent.includes('salarié'))
+  const lienEmployeur = [...host.querySelectorAll('.contrat-lien-fiche')].find((bouton) => bouton.textContent.includes('employeur'))
+  await act(async () => { lienEmploye.click(); lienEmployeur.click() })
+  expect(onOpenEmployeeFiche).toHaveBeenCalledOnce()
+  expect(onOpenEmployerFiche).toHaveBeenCalledOnce()
 
+  const ligneRepresentant = [...host.querySelectorAll('.contrat-doc-corps > p')]
+    .find((ligne) => ligne.textContent.includes('représenté(e) par'))
+  const mentionManquante = ligneRepresentant.querySelector('.contrat-info-manquante')
+  expect(mentionManquante).toBeTruthy()
+  await act(async () => mentionManquante.click())
+  const input = ligneRepresentant.querySelector('input')
+  expect(input).toBeTruthy()
   await act(async () => {
-    const input = getInput('Représentant de l’employeur')
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, 'Nadia KORA')
     input.dispatchEvent(new Event('input', { bubbles: true }))
-    input.dispatchEvent(new Event('change', { bubbles: true }))
   })
-  expect(host.querySelector('.contrat-apercu').textContent).toContain('Nadia KORA')
+  await act(async () => ligneRepresentant.querySelector('.contrat-inline-editeur button').click())
+  expect(ligneRepresentant.textContent).toContain('Nadia KORA')
 })
