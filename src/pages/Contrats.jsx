@@ -30,6 +30,7 @@ import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContex
 import PageCulturalBand from '../components/PageCulturalBand'
 import EmployeeProfilePhoto from '../components/EmployeeProfilePhoto'
 import FicheEmployeModal from '../components/FicheEmployeModal'
+import FicheEmployeurModal from '../components/FicheEmployeurModal'
 import ContratModal from '../components/ContratModal'
 import ContratsLoadingScreen from '../components/ContratsLoadingScreen'
 import './Contrats.css'
@@ -136,6 +137,7 @@ export default function Contrats() {
   const [modalOuverte, setModalOuverte] = useState(false)
   const [modeEdition, setModeEdition] = useState('create') // 'create' | 'edit'
   const [employeEdite, setEmployeEdite] = useState(null)
+  const [ficheDepuisContrat, setFicheDepuisContrat] = useState(null)
 
   // Modale de confirmation de suppression
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
@@ -387,14 +389,11 @@ export default function Contrats() {
     setContratOuvert(true)
   }
 
-  const ouvrirFicheDepuisContrat = (source) => {
-    setContratOuvert(false)
+  const ouvrirFicheDepuisContrat = (source, champInitial = null) => {
     if (source === 'employee' && contratEmployee) {
-      setModeEdition('edit')
-      setEmployeEdite(contratEmployee)
-      setModalOuverte(true)
-    } else if (source === 'employer') {
-      navigate('/mon-entreprise?ouvrir=fiche-employeur')
+      setFicheDepuisContrat({ source, champInitial })
+    } else if (source === 'employer' && entreprise) {
+      setFicheDepuisContrat({ source, champInitial })
     }
   }
 
@@ -544,6 +543,28 @@ export default function Contrats() {
           />
         )}
 
+        {ficheDepuisContrat?.source === 'employee' && contratEmployee && (
+          <FicheEmployeModal
+            mode="edit"
+            employee={contratEmployee}
+            defaultEnterpriseId={entrepriseId}
+            entreprises={entreprise ? [entreprise] : []}
+            employes={[]}
+            canEdit={true}
+            champInitial={ficheDepuisContrat.champInitial}
+            onClose={() => setFicheDepuisContrat(null)}
+            onSaved={() => { setFicheDepuisContrat(null); setVersion((v) => v + 1) }}
+          />
+        )}
+        {ficheDepuisContrat?.source === 'employer' && entreprise && (
+          <FicheEmployeurModal
+            entreprise={entreprise}
+            champInitial={ficheDepuisContrat.champInitial}
+            onClose={() => setFicheDepuisContrat(null)}
+            onSaved={() => { setFicheDepuisContrat(null); setVersion((v) => v + 1) }}
+          />
+        )}
+
         {/* ───────── Modale de confirmation de suppression ───────── */}
         {confirmDeleteId && (
           <ConfirmationSuppression
@@ -564,8 +585,8 @@ export default function Contrats() {
               setContratOuvert(false)
               setContratEmployee(null)
             }}
-            onOpenEmployeeFiche={() => ouvrirFicheDepuisContrat('employee')}
-            onOpenEmployerFiche={() => ouvrirFicheDepuisContrat('employer')}
+            onOpenEmployeeFiche={(champ) => ouvrirFicheDepuisContrat('employee', champ)}
+            onOpenEmployerFiche={(champ) => ouvrirFicheDepuisContrat('employer', champ)}
           />
         )}
       </main>
