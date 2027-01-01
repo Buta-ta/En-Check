@@ -20,7 +20,7 @@ import { afficherRemuneration } from '../lib/afficherRemuneration'
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Edit3, Eye, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -115,6 +115,7 @@ function ConfirmationSuppression({  nom, onConfirmer, onAnnuler, enCours }) {
 
 export default function Contrats() {
   const { entrepriseId: entrepriseIdCtx } = useEntrepriseActiveOptionnel()
+  const navigate = useNavigate()
 
   const [adminLocal] = useState(lireAdminLocal)
   const [entrepriseId, setEntrepriseIdEtat] = useState(
@@ -198,7 +199,7 @@ export default function Contrats() {
     let vivant = true
     try {
       const [resEnt, resEmp] = await Promise.all([
-        supabase.from('enterprises').select('id, name, devise, country_code').eq('id', entrepriseId).maybeSingle(),
+        supabase.from('enterprises').select('id, name, devise, country_code, forme_juridique, adresse_postale, capital_social, rcs, ifu, convention_collective, ville, code_postal').eq('id', entrepriseId).maybeSingle(),
         supabase
           .from('employees')
           .select('id, matricule, first_name, last_name, photo_url, email, phone, department, position, contract_type, contract_end_date, hire_date, is_active, salaire_base, salary_type, hourly_rate, daily_rate')
@@ -386,6 +387,17 @@ export default function Contrats() {
     setContratOuvert(true)
   }
 
+  const ouvrirFicheDepuisContrat = (source) => {
+    setContratOuvert(false)
+    if (source === 'employee' && contratEmployee) {
+      setModeEdition('edit')
+      setEmployeEdite(contratEmployee)
+      setModalOuverte(true)
+    } else if (source === 'employer') {
+      navigate('/mon-entreprise?ouvrir=fiche-employeur')
+    }
+  }
+
   const handleSaved = () => {
     setModalOuverte(false)
     /* employeEdite est conservé : quand la fiche est rouverte pour le même
@@ -563,6 +575,8 @@ export default function Contrats() {
               setContratOuvert(false)
               setContratEmployee(null)
             }}
+            onOpenEmployeeFiche={() => ouvrirFicheDepuisContrat('employee')}
+            onOpenEmployerFiche={() => ouvrirFicheDepuisContrat('employer')}
           />
         )}
       </main>

@@ -139,7 +139,7 @@ function RetourEntete() {
 
 export default function MonEntreprise() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const ouvrirReglageRetraiteDepuisRadar = searchParams.get('ouvrir') === 'reglage-retraite'
   const { entrepriseId: entrepriseActiveId } = useEntrepriseActiveOptionnel()
   const { darkMode, toggleTheme } = useTheme()
@@ -176,6 +176,14 @@ export default function MonEntreprise() {
   const [modeleChoisi, setModeleChoisi] = useState(null)
   //  Aperçu d'impact (protection (a) du §3.3) : chargé AVANT l'écriture.
   const [impact, setImpact] = useState(null)
+
+  useEffect(() => {
+    if (searchParams.get('ouvrir') !== 'fiche-employeur' || !entreprise) return
+    setShowFicheEmployeur(true)
+    const params = new URLSearchParams(searchParams)
+    params.delete('ouvrir')
+    setSearchParams(params, { replace: true })
+  }, [searchParams, entreprise, setSearchParams])
 
   useEffect(() => {
     const courant = lireAdmin()

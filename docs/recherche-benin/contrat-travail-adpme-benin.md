@@ -2,7 +2,7 @@
 
 ## Décision produit
 
-Le document généré est un **projet éditable** inspiré du modèle CDD diffusé sur le portail ePME/ADPME. Il ne reproduit pas le formulaire comme une norme et ne revendique aucune homologation ni conformité juridique. Un contrôle de champs présents ne constitue pas un avis juridique.
+Le document généré est un **projet éditable directement dans l’aperçu** inspiré du modèle CDD diffusé sur le portail ePME/ADPME. Les champs réellement absents sont signalés sur leur ligne et ouvrent un champ inline ; les données déjà présentes renvoient à la fiche source plutôt que de demander une ressaisie. Les sources non lisibles ne sont pas assimilées à des champs vides. Le document ne reproduit pas le formulaire comme une norme et ne revendique aucune homologation ni conformité juridique.
 
 Modèle repéré : https://epme.adpme.bj/wp-content/uploads/2025/02/CONTRAT_DE_TRAVAIL_A_DUREE_DETERMINEE.pdf (consulté via son texte indexé ; téléchargement direct antérieurement indisponible).
 
