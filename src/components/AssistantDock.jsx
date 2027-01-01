@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUp, ArrowRight, Minus, RotateCcw, Sparkle, X } from 'lucide-react'
-import { searchSpotlight } from '../services/spotlightService'
+import { searchSpotlight, detecterPlanningPersonne } from '../services/spotlightService'
 import { supabase } from '../lib/supabase'
 import AssistantAnswer from './AssistantAnswer'
 import AssistantStatus from './AssistantStatus'
@@ -265,7 +265,10 @@ export default function AssistantDock() {
       }
     }
     const general = usesGeneralConversation(original, publicHistory.current)
-    const conversation = general ? { query: original, state: { general: true } } : resolveDialogue(original, previous)
+    // « planning de Chacha » est une recherche de personne : elle passe avant la réponse générique sur les plannings.
+    const conversation = general ? { query: original, state: { general: true } }
+      : detecterPlanningPersonne(original) ? { query: original, state: null }
+      : resolveDialogue(original, previous)
     if (!general) publicHistory.current = []
     const query = conversation.query || original
     dialogueSession.current = { scope, at: Date.now(), state: conversation.state }
