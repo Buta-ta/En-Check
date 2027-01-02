@@ -180,7 +180,7 @@ export default function FicheEmployeModal({
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
-  const [activeTab, setActiveTab] = useState(champInitial === 'remuneration' ? 'paie_paiement' : champInitial === 'amo' ? 'amo' : ['hire_date', 'contract_type', 'matricule'].includes(champInitial) ? 'contrat' : ['cnps_number', 'date_of_birth', 'place_of_birth', 'nationality'].includes(champInitial) ? 'civil_cnps' : 'identite')
+  const [activeTab, setActiveTab] = useState(champInitial === 'remuneration' ? 'paie_paiement' : champInitial === 'amo' ? 'amo' : ['hire_date', 'contract_type', 'matricule', 'essai_jours'].includes(champInitial) ? 'contrat' : ['lieu_travail', 'duree_hebdomadaire', 'delai_preavis', 'convention_collective', 'primes_avantages', 'motif_cdd'].includes(champInitial) ? 'legal_contrat' : ['cnps_number', 'date_of_birth', 'place_of_birth', 'nationality'].includes(champInitial) ? 'civil_cnps' : champInitial === 'horaires' ? 'contrat' : 'identite')
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
@@ -1761,6 +1761,7 @@ export default function FicheEmployeModal({
                         step="1"
                         disabled={!effectiveCanEdit}
                         value={formData.essai_jours}
+                        autoFocus={champInitial === 'essai_jours'}
                         onChange={(e) =>
                           setFormData({ ...formData, essai_jours: e.target.value })
                         }
@@ -2193,6 +2194,7 @@ export default function FicheEmployeModal({
                           type="text"
                           disabled={!effectiveCanEdit}
                           value={formData.lieu_travail}
+                          autoFocus={champInitial === 'lieu_travail'}
                           onChange={(e) =>
                             setFormData({
                               ...formData,
@@ -2286,6 +2288,7 @@ export default function FicheEmployeModal({
                           step="1"
                           disabled={!effectiveCanEdit}
                           value={formData.duree_hebdomadaire}
+                          autoFocus={champInitial === 'duree_hebdomadaire'}
                           onChange={(e) =>
                             setFormData({
                               ...formData,
@@ -2318,6 +2321,7 @@ export default function FicheEmployeModal({
                           step="1"
                           disabled={!effectiveCanEdit}
                           value={formData.delai_preavis}
+                          autoFocus={champInitial === 'delai_preavis'}
                           onChange={(e) =>
                             setFormData({ ...formData, delai_preavis: e.target.value })}
                         />
@@ -2336,6 +2340,7 @@ export default function FicheEmployeModal({
                           type="text"
                           disabled={!effectiveCanEdit}
                           value={formData.convention_collective}
+                          autoFocus={champInitial === 'convention_collective'}
                           onChange={(e) =>
                             setFormData({
                               ...formData,

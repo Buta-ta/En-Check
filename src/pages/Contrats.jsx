@@ -388,7 +388,7 @@ export default function Contrats() {
   }
 
   const ouvrirFicheDepuisContrat = (source, champInitial = null) => {
-    const champsEmploye = { salarie: 'first_name', poste: 'position', dateDebut: 'hire_date', dateNaissance: 'date_of_birth', lieuNaissance: 'place_of_birth', nationalite: 'nationality', adresseSalarie: 'adresse_postale', heures: 'contract_type', termeCdd: 'contract_type', remuneration: 'remuneration' }
+    const champsEmploye = { salarie: 'first_name', poste: 'position', dateDebut: 'hire_date', dateNaissance: 'date_of_birth', lieuNaissance: 'place_of_birth', nationalite: 'nationality', adresseSalarie: 'adresse_postale', heures: 'duree_hebdomadaire', horaires: 'horaires', lieuTravail: 'lieu_travail', preavis: 'delai_preavis', periodeEssai: 'essai_jours', convention: 'convention_collective', avantages: 'primes_avantages', termeCdd: 'contract_type', remuneration: 'remuneration' }
     const champsEmployeur = { employeur: 'identite', formeEmployeur: 'forme_juridique', adresseEmployeur: 'adresse_postale', rccm: 'rcs', capitalEmployeur: 'identite' }
     const champFiche = source === 'employee' ? (champsEmploye[champInitial] || champInitial) : (champsEmployeur[champInitial] || champInitial)
     if (source === 'employee' && contratEmployee) {

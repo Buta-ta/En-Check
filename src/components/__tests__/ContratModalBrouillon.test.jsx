@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const html2pdfMock = vi.hoisted(() => vi.fn())
 const profilPaieMock = vi.hoisted(() => ({ current: null }))
+const employeeSourceMock = vi.hoisted(() => ({ current: null }))
 vi.mock('html2pdf.js', () => ({ default: html2pdfMock }))
 vi.mock('../../lib/supabase', () => ({
   supabase: {
@@ -11,10 +12,11 @@ vi.mock('../../lib/supabase', () => ({
       const query = {
         select() { return query },
         eq() { return query },
-        maybeSingle: async () => ({ data: table === 'employee_payroll_profiles' ? profilPaieMock.current : null, error: null }),
+        maybeSingle: async () => ({ data: table === 'employee_payroll_profiles' ? profilPaieMock.current : table === 'employees' ? employeeSourceMock.current : null, error: null }),
       }
       return query
     }),
+    rpc: vi.fn(async () => ({ data: { enabled: false }, error: null })),
   },
 }))
 vi.mock('../../services/employeeHrDocuments', () => ({ ajouterDocumentRh: vi.fn() }))
@@ -27,6 +29,7 @@ beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   html2pdfMock.mockReset()
   profilPaieMock.current = { payment_method: 'virement_bancaire', payment_frequency: 'monthly' }
+  employeeSourceMock.current = null
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -41,9 +44,11 @@ it('place la donnée manquante sur la ligne du contrat et ouvre un champ inline 
   const employee = {
     id: 'emp-1', enterprise_id: 'ent', first_name: 'Awa', last_name: 'HOUNKPE', contract_type: 'CDD',
     adresse_postale: 'Rue des Manguiers, Cotonou', nationality: 'Béninoise', lieu_travail: 'Zone portuaire',
-    hire_date: '2026-01-12', contract_end_date: '2026-12-31',
+    hire_date: '2026-01-12', contract_end_date: '2026-12-31', date_of_birth: '1995-05-10', place_of_birth: 'Cotonou',
+    duree_hebdomadaire: 40, delai_preavis: 30, essai_jours: 30, primes_avantages: 'Transport', convention_collective: 'CCT générale 2005',
     salary_type: 'monthly', salaire_base: 180000,
   }
+  employeeSourceMock.current = employee
   const onOpenEmployeeFiche = vi.fn()
   const onOpenEmployerFiche = vi.fn()
   await act(async () => root.render(<ContratModal employee={employee} entreprise={{ id: 'ent', name: 'Atelier Bénin', country_code: 'BJ', devise: 'XOF', adresse_postale: '12 rue du Port' }} onOpenEmployeeFiche={onOpenEmployeeFiche} onOpenEmployerFiche={onOpenEmployerFiche} />))
@@ -55,6 +60,12 @@ it('place la donnée manquante sur la ligne du contrat et ouvre un champ inline 
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Zone portuaire')
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Mensuelle')
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Virement bancaire')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('10 mai 1995')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('Cotonou')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('40 heures')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('30 jours')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('Transport')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('CCT générale 2005')
   expect(host.querySelector('.contrat-apercu').textContent).toContain('BROUILLON À RELIRE')
   expect(host.querySelectorAll('.contrat-info-manquante').length).toBeGreaterThan(0)
   expect(html2pdfMock).not.toHaveBeenCalled()

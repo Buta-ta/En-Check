@@ -14,6 +14,7 @@ import { ajouterDocumentRh } from '../services/employeeHrDocuments'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
 import PageCulturalBand from './PageCulturalBand'
 import { supabase } from '../lib/supabase'
+import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
 
 function lireAdminLocal() {
   try {
@@ -173,6 +174,7 @@ export default function ContratModal({
   const [depotOk, setDepotOk] = useState(false)
   const [brouillon, setBrouillon] = useState(() => creerBrouillon(employee, entreprise))
   const champsModifiesRef = useRef(new Set())
+  const horairesFicheRef = useRef({ loaded: false, value: '' })
 
   const adminLocal = useMemo(() => lireAdminLocal(), [])
   const contratRef = useRef(null)
@@ -184,6 +186,7 @@ export default function ContratModal({
      saisies (salaire, nationalité, lieu/date de naissance, etc.). */
   const [employeeComplet, setEmployeeComplet] = useState(employee)
   const [employeeSourceStatus, setEmployeeSourceStatus] = useState(employee?.id ? 'loading' : 'ok')
+  const [horairesSourceStatus, setHorairesSourceStatus] = useState(employee?.id ? 'loading' : 'ok')
   const [entrepriseComplete, setEntrepriseComplete] = useState(null)
   const entrepriseCompleteRef = useRef(null)
   const [entrepriseSourceStatus, setEntrepriseSourceStatus] = useState(entreprise?.id ? 'loading' : 'ok')
@@ -205,7 +208,9 @@ export default function ContratModal({
       try {
         const { data, error } = await supabase
           .from('employees')
-          .select('*, enterprises(id, name, devise, country_code, forme_juridique, adresse_postale, capital_social, rcs, ifu, convention_collective)')
+          // Lire les colonnes du salarié seules : une jointure imbriquée refusée
+          // par PostgREST ne doit pas masquer tous les champs de la fiche.
+          .select('*')
           .eq('id', employeeId)
           .maybeSingle()
         if (!vivant) return
@@ -220,6 +225,27 @@ export default function ContratModal({
     chargerEmployeComplet()
     return () => { vivant = false }
   }, [employeeId])
+
+  useEffect(() => {
+    let vivant = true
+    if (!employeeId || !empEnterpriseId) { setHorairesSourceStatus('ok'); return () => { vivant = false } }
+    setHorairesSourceStatus('loading')
+    supabase.rpc('encheck_fiche_horaire_lire', { p_enterprise: empEnterpriseId, p_employee: employeeId })
+      .then(({ data, error }) => {
+        if (!vivant) return
+        if (error || !data) { setHorairesSourceStatus('error'); return }
+        const resume = resumerHoraireHabituel(data)
+        const horaireConfirmable = /^(Horaire personnel habituel|Modèle attribué|Planning général)/.test(resume)
+        horairesFicheRef.current = { loaded: true, value: horaireConfirmable ? resume : '' }
+        setBrouillon((current) => ({
+          ...current,
+          horaires: champsModifiesRef.current.has('horaires') ? current.horaires : horairesFicheRef.current.value,
+        }))
+        setHorairesSourceStatus('ok')
+      })
+      .catch(() => { if (vivant) setHorairesSourceStatus('error') })
+    return () => { vivant = false }
+  }, [employeeId, empEnterpriseId])
 
   useEffect(() => {
     let vivant = true
@@ -289,7 +315,7 @@ export default function ContratModal({
     const valeursFiche = creerBrouillon(emp, entrepriseComplete)
     setBrouillon((courant) => Object.fromEntries(Object.entries(valeursFiche).map(([champ, valeur]) => [
       champ,
-      champsModifiesRef.current.has(champ) ? courant[champ] : valeur,
+      champsModifiesRef.current.has(champ) ? courant[champ] : champ === 'horaires' && horairesFicheRef.current.loaded ? horairesFicheRef.current.value : valeur,
     ])))
     pdfRequest.current += 1
     setPdfBlob(null)
@@ -405,7 +431,7 @@ export default function ContratModal({
       suffix={suffix}
       onChange={(value) => modifierBrouillon(field, value)}
       source={source}
-      sourceStatus={field === 'periodicitePaiement' || field === 'modePaiement' ? profilPaieStatus : source === 'employee' ? employeeSourceStatus : source === 'employer' ? entrepriseSourceStatus : 'ok'}
+      sourceStatus={field === 'horaires' ? horairesSourceStatus : field === 'periodicitePaiement' || field === 'modePaiement' ? profilPaieStatus : source === 'employee' ? employeeSourceStatus : source === 'employer' ? entrepriseSourceStatus : 'ok'}
       onOpenSource={source === 'employee' ? onOpenEmployeeFiche : onOpenEmployerFiche}
       format={format}
       inputType={field === 'termeCdd' ? (brouillon.typeTerme === 'date' ? 'date' : 'text') : ['dateDebut', 'dateSignature', 'dateNaissance'].includes(field) ? 'date' : 'text'}
@@ -481,7 +507,7 @@ export default function ContratModal({
                 </div>
                 <p>Fait à {valeurInline('lieuSignature')}, le {valeurInline('dateSignature', null, '', jourLisible)}.</p>
                 <div className="contrat-doc-signatures">
-                  <div className="contrat-doc-signature"><p>Pour l’employeur,</p><br /><br /><strong>{valeurInline('representant', null, '', null, Boolean(brouillon.representant))}</strong><br />{valeurInline('qualiteRepresentant', null, '', null, Boolean(brouillon.qualiteRepresentant))}</div>
+                  <div className="contrat-doc-signature"><p>Pour l’employeur,</p><strong>{valeurInline('employeur', 'employer')}</strong><br /><br /><strong>{valeurInline('representant', null, '', null, Boolean(brouillon.representant))}</strong><br />{valeurInline('qualiteRepresentant', null, '', null, Boolean(brouillon.qualiteRepresentant))}</div>
                   <div className="contrat-doc-signature"><p>Le salarié,</p><br /><br /><strong>{valeurInline('salarie', 'employee')}</strong></div>
                 </div>
               </div>
