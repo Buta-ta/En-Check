@@ -54,7 +54,7 @@ export default function FicheEmployeurModal({
 
   const isCreate = mode === 'create' || !entreprise?.id
 
-  const [activeTab, setActiveTab] = useState(champInitial === 'cnps_employeur' ? 'legal_bj' : 'identite')
+  const [activeTab, setActiveTab] = useState(champInitial === 'cnps_employeur' ? 'legal_bj' : champInitial === 'adresse_postale' ? 'contact' : 'identite')
   const [saving, setSaving] = useState(false)
   const [secteursOuverts, setSecteursOuverts] = useState(false)
   const [secteurModifie, setSecteurModifie] = useState(false)
@@ -585,6 +585,7 @@ export default function FicheEmployeurModal({
                         </label>
                         <input
                           type="text"
+                          autoFocus={champInitial === 'adresse_postale'}
                           disabled={!canEdit}
                           value={formData.adresse_postale}
                           onChange={(e) => setFormData({ ...formData, adresse_postale: e.target.value })}
