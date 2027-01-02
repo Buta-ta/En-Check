@@ -28,12 +28,14 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   AlertTriangle, Check, Clock, FileWarning, Plus, RefreshCw,
-  ShieldQuestion, X, Info, Building2, UserRound, Pencil, Trash2,
+  ShieldQuestion, X, Info, Building2, UserRound, Pencil, Trash2, Bell,
 } from 'lucide-react'
 
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import ModaleAccident from '../components/ModaleAccident'
 import PreparationIdentiteAccidentCnss from '../components/PreparationIdentiteAccidentCnss'
+import InformationAccidentCnss from '../components/InformationAccidentCnss'
+import RappelAccidentCnss from '../components/RappelAccidentCnss'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { CHAMPS_MODULES_NAVIGATION_ADMIN } from '../constants/navigationAdminModules'
@@ -103,6 +105,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
   const [enregistrement, setEnregistrement] = useState(false)
   const [demarche, setDemarche] = useState(null)
   const [declarationCnss, setDeclarationCnss] = useState(null)
+  const [rappelOuvert, setRappelOuvert] = useState(false)
   const [dateDemarche, setDateDemarche] = useState('')
   const [arret, setArret] = useState(null)
   const [datesArret, setDatesArret] = useState({ debut: '', fin: '' })
@@ -645,6 +648,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
         <section className="acc-carte">
           <h2>
             Registre
+            {codePays === 'BJ' && <button type="button" className="acc-btn-mini acc-registre-rappel" onClick={() => setRappelOuvert(true)} disabled={donneesEntrepriseId !== entrepriseId} aria-label="Configurer un rappel de déclaration"><Bell size={15} /> Rappel</button>}
             {registre && (
               <span className="acc-dim">
                 {registre.totaux.accidents} accident(s)
@@ -764,7 +768,12 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
       </main>
   )
   const registreModal = <ModaleAccident registre titre="Registre des accidents du travail" idTitre="acc-registre-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} limite={limite} onClose={onClose || (() => navigate('/employes'))}>{contenu}</ModaleAccident>
-  if (enModale) return registreModal
+  const modales = <>
+    {registreModal}
+    {codePays === 'BJ' && entrepriseId && donneesEntrepriseId === entrepriseId && <InformationAccidentCnss key={entrepriseId} entreprise={entreprise?.name} darkMode={darkMode} />}
+    {rappelOuvert && codePays === 'BJ' && donneesEntrepriseId === entrepriseId && <RappelAccidentCnss entreprise={entreprise?.name} entrepriseId={entrepriseId} api={supabase} darkMode={darkMode} accidents={accidents} salaries={salaries} onClose={() => setRappelOuvert(false)} />}
+  </>
+  if (enModale) return modales
   return (
     <CoqueAdmin
       sidebar={context ? (
@@ -784,12 +793,12 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
           entrepriseActive={entreprise}
           surEntreprise={(e) => {
             const id = typeof e === 'string' ? e : e?.id || null
-            if (id && id !== entrepriseId) { setFiltreSalarie(''); setDemarche(null); setDeclarationCnss(null); setFormulaireOuvert(false); setForm(f => ({ ...f, employee_id: '' })); setEntrepriseId(id) }
+            if (id && id !== entrepriseId) { setFiltreSalarie(''); setDemarche(null); setDeclarationCnss(null); setRappelOuvert(false); setFormulaireOuvert(false); setForm(f => ({ ...f, employee_id: '' })); setEntrepriseId(id) }
           }}
         />
       ) : null}
     >
-      {registreModal}
+      {modales}
     </CoqueAdmin>
   )
 }

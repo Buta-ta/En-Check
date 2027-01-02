@@ -1,19 +1,12 @@
-// Construire des périmètres explicites pour éviter qu'une campagne entreprise
-// ne récupère les abonnements orphelins (enterprise_id IS NULL).
+// Une liste fournie est toujours restrictive : ne jamais transformer une
+// sélection individuelle (même vide ou invalide) en diffusion entreprise.
 export function pushSubscriptionScopes(enterpriseId, userIds) {
-  const ids = Array.isArray(userIds)
-    ? [...new Set(userIds.filter((id) => typeof id === 'string' && id.length > 0))]
-    : []
-
-  if (!enterpriseId) {
-    return [{ enterpriseId: null, userIds: ids, allEnterprises: true }]
+  if (userIds !== null && userIds !== undefined) {
+    const ids = Array.isArray(userIds)
+      ? [...new Set(userIds.filter((id) => typeof id === 'string' && id.length > 0))]
+      : []
+    return ids.length ? [{ enterpriseId: null, userIds: ids, allEnterprises: true }] : []
   }
-
-  const scopes = [{ enterpriseId, userIds: [], allEnterprises: false }]
-  // Exception sûre : seules les personnes explicitement désignées peuvent
-  // recevoir via un abonnement non rattaché (ou rattaché à une autre entreprise).
-  if (ids.length > 0) {
-    scopes.push({ enterpriseId: null, userIds: ids, allEnterprises: true })
-  }
-  return scopes
+  if (enterpriseId) return [{ enterpriseId, userIds: [], allEnterprises: false }]
+  return [{ enterpriseId: null, userIds: [], allEnterprises: true }]
 }

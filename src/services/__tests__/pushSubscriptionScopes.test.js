@@ -10,9 +10,15 @@ describe('périmètre des abonnements push', () => {
 
   it('un envoi explicitement individuel peut inclure uniquement les comptes désignés', () => {
     expect(pushSubscriptionScopes('ent-a', ['user-a', 'user-a'])).toEqual([
-      { enterpriseId: 'ent-a', userIds: [], allEnterprises: false },
       { enterpriseId: null, userIds: ['user-a'], allEnterprises: true },
     ])
+  })
+
+  it('une liste vide ou invalide ne provoque jamais une diffusion', () => {
+    expect(pushSubscriptionScopes('ent-a', [])).toEqual([])
+    expect(pushSubscriptionScopes('ent-a', [''])).toEqual([])
+    expect(pushSubscriptionScopes('ent-a', 'invalid')).toEqual([])
+    expect(pushSubscriptionScopes(null, [])).toEqual([])
   })
 
   it('une diffusion globale est le seul scope sans entreprise qui sélectionne tous les abonnements', () => {
