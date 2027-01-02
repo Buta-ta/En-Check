@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   Download,
   Link2,
+  Pencil,
+  UserRound,
   X,
 } from 'lucide-react'
 import html2pdf from 'html2pdf.js'
@@ -125,23 +127,33 @@ function clausesParType(draft, paysBJ) {
   return clauses
 }
 
-function ChampInline({ field, value, suffix = '', onChange, source, sourceStatus = 'ok', onOpenSource, format, inputType = 'text' }) {
+function ChampInline({ field, value, suffix = '', onChange, source, sourceStatus = 'ok', onOpenSource, format, inputType = 'text', showMissing = true }) {
   const [edition, setEdition] = useState(false)
+  const [actionsOuvertes, setActionsOuvertes] = useState(false)
   const plein = String(value ?? '').trim() !== ''
   const affichage = format && plein ? format(value) : value
+  const modifier = () => { setActionsOuvertes(false); setEdition(true) }
+  const ouvrirFiche = () => { setActionsOuvertes(false); onOpenSource?.(field) }
   if (edition) return <span className="contrat-inline-editeur">
     {['fonctions', 'horaires', 'conges', 'absences', 'renouvellement', 'avantages', 'clausesComplementaires'].includes(field)
       ? <textarea autoFocus rows={2} maxLength={4000} value={value || ''} onChange={(e) => onChange(e.target.value)} />
       : <input autoFocus maxLength={500} type={inputType} value={value || ''} onChange={(e) => onChange(e.target.value)} />}
     <button type="button" onClick={() => setEdition(false)} data-html2canvas-ignore="true">Terminé</button>
   </span>
-  if (!plein && source && sourceStatus !== 'ok') return <button type="button" className="contrat-lien-fiche" onClick={() => onOpenSource?.(field)} data-html2canvas-ignore="true">{sourceStatus === 'loading' ? 'Lecture de la fiche…' : 'Vérifier dans la fiche'}</button>
-  if (!plein) return <button type="button" className="contrat-info-manquante" onClick={() => setEdition(true)} data-html2canvas-ignore="true">Information manquante — cliquer pour compléter</button>
-  return <>
-    <span>{affichage}{suffix}</span>
-    <button type="button" className="contrat-lien-fiche" onClick={() => setEdition(true)} data-html2canvas-ignore="true">Modifier le brouillon</button>
-    {source && onOpenSource && <button type="button" className="contrat-lien-fiche" onClick={() => onOpenSource(field)} data-html2canvas-ignore="true">Ouvrir le champ dans la fiche {source === 'employer' ? 'employeur' : 'salarié'}</button>}
-  </>
+  if (!plein && source && sourceStatus !== 'ok') return <span className="contrat-valeur-actions">
+    <button type="button" className="contrat-info-manquante" onClick={() => setActionsOuvertes((open) => !open)} data-html2canvas-ignore="true">{showMissing ? (sourceStatus === 'loading' ? 'Lecture de la fiche…' : 'Source momentanément inaccessible') : ''}</button>
+    {actionsOuvertes && <span className="contrat-actions-valeur" data-html2canvas-ignore="true"><button type="button" aria-label="Modifier dans le brouillon" data-tooltip="Modifier le brouillon" onClick={modifier}><Pencil size={14} /></button><button type="button" aria-label="Ouvrir la fiche source" data-tooltip={`Ouvrir le champ dans la fiche ${source === 'employer' ? 'employeur' : 'salarié'}`} onClick={ouvrirFiche}><UserRound size={14} /></button></span>}
+  </span>
+  if (!plein && !showMissing) return <span className="contrat-valeur-actions" aria-hidden="true" />
+  return <span className="contrat-valeur-actions">
+    <button type="button" className={plein ? 'contrat-valeur-texte' : 'contrat-info-manquante'} onClick={() => setActionsOuvertes((open) => !open)} data-html2canvas-ignore="true">
+      {plein ? <>{affichage}{suffix}</> : 'Information à compléter'}
+    </button>
+    {actionsOuvertes && <span className="contrat-actions-valeur" data-html2canvas-ignore="true">
+      <button type="button" aria-label="Modifier dans le brouillon" data-tooltip="Modifier le brouillon" onClick={modifier}><Pencil size={14} /></button>
+      {source && onOpenSource && <button type="button" aria-label={`Ouvrir la fiche ${source === 'employer' ? 'employeur' : 'salarié'}`} data-tooltip={`Ouvrir le champ dans la fiche ${source === 'employer' ? 'employeur' : 'salarié'}`} onClick={ouvrirFiche}><UserRound size={14} /></button>}
+    </span>}
+  </span>
 }
 
 export default function ContratModal({
@@ -385,7 +397,7 @@ export default function ContratModal({
   }
 
   const paysBJ = entrepriseSource.country_code === 'BJ'
-  const valeurInline = (field, source = null, suffix = '', format = null) => (
+  const valeurInline = (field, source = null, suffix = '', format = null, showMissing = true) => (
     <ChampInline
       key={field}
       field={field}
@@ -397,6 +409,7 @@ export default function ContratModal({
       onOpenSource={source === 'employee' ? onOpenEmployeeFiche : onOpenEmployerFiche}
       format={format}
       inputType={field === 'termeCdd' ? (brouillon.typeTerme === 'date' ? 'date' : 'text') : ['dateDebut', 'dateSignature', 'dateNaissance'].includes(field) ? 'date' : 'text'}
+      showMissing={showMissing}
     />
   )
   const clauses = clausesParType(brouillon, paysBJ)
@@ -468,7 +481,7 @@ export default function ContratModal({
                 </div>
                 <p>Fait à {valeurInline('lieuSignature')}, le {valeurInline('dateSignature', null, '', jourLisible)}.</p>
                 <div className="contrat-doc-signatures">
-                  <div className="contrat-doc-signature"><p>Pour l’employeur,</p><br /><br /><strong>{valeurInline('representant')}</strong><br />{valeurInline('qualiteRepresentant')}</div>
+                  <div className="contrat-doc-signature"><p>Pour l’employeur,</p><br /><br /><strong>{valeurInline('representant', null, '', null, Boolean(brouillon.representant))}</strong><br />{valeurInline('qualiteRepresentant', null, '', null, Boolean(brouillon.qualiteRepresentant))}</div>
                   <div className="contrat-doc-signature"><p>Le salarié,</p><br /><br /><strong>{valeurInline('salarie', 'employee')}</strong></div>
                 </div>
               </div>

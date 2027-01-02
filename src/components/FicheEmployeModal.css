@@ -317,7 +317,8 @@
 }
 
 .fiche-v2--postit .fiche-v2-field input,
-.fiche-v2--postit .fiche-v2-field select {
+.fiche-v2--postit .fiche-v2-field select,
+.fiche-v2--postit .fiche-v2-field textarea {
   border: 1px solid var(--fv-border);
   border-radius: var(--charte-rayon-champ);
   background: var(--fv-input-bg);
@@ -325,17 +326,23 @@
   transition: border-color var(--charte-duree) var(--charte-easing),
     box-shadow var(--charte-duree) var(--charte-easing);
 }
+.fiche-v2--postit .fiche-v2-field textarea {
+  width: 100%; min-height: 76px; padding: var(--charte-espace-2) var(--charte-espace-3);
+  font: inherit; line-height: 1.45; resize: vertical;
+}
 /* le focus se voit sans couleur : un trait de 2 px, obtenu par une boucle
    intérieure pour ne pas faire sauter le champ d'un pixel */
 .fiche-v2--postit .fiche-v2-field input:focus,
-.fiche-v2--postit .fiche-v2-field select:focus {
+.fiche-v2--postit .fiche-v2-field select:focus,
+.fiche-v2--postit .fiche-v2-field textarea:focus {
   border-color: var(--charte-encre);
   box-shadow: inset 0 0 0 1px var(--charte-encre);
 }
 /* le désactivé n'est jamais une opacité : il change de papier et de mot, sinon
    on demande de lire ce qu'on vient d'effacer */
 .fiche-v2--postit .fiche-v2-field input:disabled,
-.fiche-v2--postit .fiche-v2-field select:disabled {
+.fiche-v2--postit .fiche-v2-field select:disabled,
+.fiche-v2--postit .fiche-v2-field textarea:disabled {
   opacity: 1;
   border-color: var(--fv-border);
   background: var(--charte-sable);

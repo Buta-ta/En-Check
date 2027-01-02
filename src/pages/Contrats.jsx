@@ -20,7 +20,7 @@ import { afficherRemuneration } from '../lib/afficherRemuneration'
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Edit3, Eye, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -116,8 +116,6 @@ function ConfirmationSuppression({  nom, onConfirmer, onAnnuler, enCours }) {
 
 export default function Contrats() {
   const { entrepriseId: entrepriseIdCtx } = useEntrepriseActiveOptionnel()
-  const navigate = useNavigate()
-
   const [adminLocal] = useState(lireAdminLocal)
   const [entrepriseId, setEntrepriseIdEtat] = useState(
     entrepriseIdCtx || localStorage.getItem('last_enterprise_id') || null
@@ -390,10 +388,13 @@ export default function Contrats() {
   }
 
   const ouvrirFicheDepuisContrat = (source, champInitial = null) => {
+    const champsEmploye = { salarie: 'first_name', poste: 'position', dateDebut: 'hire_date', dateNaissance: 'date_of_birth', lieuNaissance: 'place_of_birth', nationalite: 'nationality', adresseSalarie: 'adresse_postale', heures: 'contract_type', termeCdd: 'contract_type', remuneration: 'remuneration' }
+    const champsEmployeur = { employeur: 'identite', formeEmployeur: 'forme_juridique', adresseEmployeur: 'adresse_postale', rccm: 'rcs', capitalEmployeur: 'identite' }
+    const champFiche = source === 'employee' ? (champsEmploye[champInitial] || champInitial) : (champsEmployeur[champInitial] || champInitial)
     if (source === 'employee' && contratEmployee) {
-      setFicheDepuisContrat({ source, champInitial })
+      setFicheDepuisContrat({ source, champInitial: champFiche })
     } else if (source === 'employer' && entreprise) {
-      setFicheDepuisContrat({ source, champInitial })
+      setFicheDepuisContrat({ source, champInitial: champFiche })
     }
   }
 

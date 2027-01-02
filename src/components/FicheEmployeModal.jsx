@@ -180,7 +180,7 @@ export default function FicheEmployeModal({
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
-  const [activeTab, setActiveTab] = useState(champInitial === 'remuneration' ? 'paie_paiement' : champInitial === 'amo' ? 'amo' : ['hire_date', 'contract_type', 'matricule'].includes(champInitial) ? 'contrat' : champInitial === 'cnps_number' ? 'civil_cnps' : 'identite')
+  const [activeTab, setActiveTab] = useState(champInitial === 'remuneration' ? 'paie_paiement' : champInitial === 'amo' ? 'amo' : ['hire_date', 'contract_type', 'matricule'].includes(champInitial) ? 'contrat' : ['cnps_number', 'date_of_birth', 'place_of_birth', 'nationality'].includes(champInitial) ? 'civil_cnps' : 'identite')
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
@@ -1988,6 +1988,7 @@ export default function FicheEmployeModal({
                       </label>
                       <input
                         type="date"
+                        autoFocus={champInitial === 'date_of_birth'}
                         disabled={!effectiveCanEdit}
                         value={formData.date_of_birth}
                         onChange={(e) =>
@@ -2002,6 +2003,7 @@ export default function FicheEmployeModal({
                       </label>
                       <input
                         type="text"
+                        autoFocus={champInitial === 'place_of_birth'}
                         disabled={!effectiveCanEdit}
                         value={formData.place_of_birth}
                         onChange={(e) =>
@@ -2015,7 +2017,7 @@ export default function FicheEmployeModal({
                       <label>
                         <Globe size={13} /> Nationalité
                       </label>
-                      <select disabled={!effectiveCanEdit} value={formData.nationality}
+                      <select id="fiche-employe-nationality" autoFocus={champInitial === 'nationality'} disabled={!effectiveCanEdit} value={formData.nationality}
                         onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}>
                         <option value="">Non précisé</option>
                         {formData.nationality && !PAYS_NATIONALITE.some(p => p.nom === formData.nationality) && <option value={formData.nationality}>{formData.nationality} (valeur existante)</option>}
@@ -2222,6 +2224,7 @@ export default function FicheEmployeModal({
                         </label>
                         <textarea
                           id="bj-adresse-salarie"
+                          autoFocus={champInitial === 'adresse_postale'}
                           rows={2}
                           maxLength={500}
                           disabled={!effectiveCanEdit}

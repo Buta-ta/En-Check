@@ -40,7 +40,7 @@ afterEach(async () => {
 it('place la donnée manquante sur la ligne du contrat et ouvre un champ inline au clic', async () => {
   const employee = {
     id: 'emp-1', enterprise_id: 'ent', first_name: 'Awa', last_name: 'HOUNKPE', contract_type: 'CDD',
-    adresse_postale: 'Rue des Manguiers, Cotonou', lieu_travail: 'Zone portuaire',
+    adresse_postale: 'Rue des Manguiers, Cotonou', nationality: 'Béninoise', lieu_travail: 'Zone portuaire',
     hire_date: '2026-01-12', contract_end_date: '2026-12-31',
     salary_type: 'monthly', salaire_base: 180000,
   }
@@ -51,15 +51,18 @@ it('place la donnée manquante sur la ligne du contrat et ouvre un champ inline 
 
   expect(host.querySelector('.contrat-editeur')).toBeNull()
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Rue des Manguiers, Cotonou')
+  expect(host.querySelector('.contrat-apercu').textContent).toContain('Béninoise')
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Zone portuaire')
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Mensuelle')
   expect(host.querySelector('.contrat-apercu').textContent).toContain('Virement bancaire')
   expect(host.querySelector('.contrat-apercu').textContent).toContain('BROUILLON À RELIRE')
   expect(host.querySelectorAll('.contrat-info-manquante').length).toBeGreaterThan(0)
   expect(html2pdfMock).not.toHaveBeenCalled()
-  const lienEmploye = [...host.querySelectorAll('.contrat-lien-fiche')].find((bouton) => bouton.textContent.includes('salarié'))
-  const lienEmployeur = [...host.querySelectorAll('.contrat-lien-fiche')].find((bouton) => bouton.textContent.includes('employeur'))
-  await act(async () => { lienEmploye.click(); lienEmployeur.click() })
+  const valeurEmploye = [...host.querySelectorAll('.contrat-valeur-texte')].find((bouton) => bouton.textContent.includes('Awa HOUNKPE'))
+  const valeurEmployeur = [...host.querySelectorAll('.contrat-valeur-texte')].find((bouton) => bouton.textContent.includes('Atelier Bénin'))
+  await act(async () => { valeurEmploye.click(); valeurEmployeur.click() })
+  const ouvrirFicheButtons = host.querySelectorAll('.contrat-actions-valeur button[aria-label^="Ouvrir la fiche"]')
+  await act(async () => { ouvrirFicheButtons[0].click(); ouvrirFicheButtons[1].click() })
   expect(onOpenEmployeeFiche).toHaveBeenCalledOnce()
   expect(onOpenEmployerFiche).toHaveBeenCalledOnce()
 
@@ -68,6 +71,7 @@ it('place la donnée manquante sur la ligne du contrat et ouvre un champ inline 
   const mentionManquante = ligneRepresentant.querySelector('.contrat-info-manquante')
   expect(mentionManquante).toBeTruthy()
   await act(async () => mentionManquante.click())
+  await act(async () => ligneRepresentant.querySelector('[aria-label="Modifier dans le brouillon"]').click())
   const input = ligneRepresentant.querySelector('input')
   expect(input).toBeTruthy()
   await act(async () => {
@@ -76,8 +80,9 @@ it('place la donnée manquante sur la ligne du contrat et ouvre un champ inline 
   })
   await act(async () => ligneRepresentant.querySelector('.contrat-inline-editeur button').click())
   expect(ligneRepresentant.textContent).toContain('Nadia KORA')
-  const boutonModifierRepresentant = [...ligneRepresentant.querySelectorAll('button')].find((button) => button.textContent.includes('Modifier le brouillon') && button.previousElementSibling?.textContent.includes('Nadia KORA'))
-  await act(async () => boutonModifierRepresentant.click())
+  const valeurRepresentant = [...ligneRepresentant.querySelectorAll('.contrat-valeur-texte')].find((button) => button.textContent.includes('Nadia KORA'))
+  await act(async () => valeurRepresentant.click())
+  await act(async () => ligneRepresentant.querySelector('[aria-label="Modifier dans le brouillon"]').click())
   const reedition = ligneRepresentant.querySelector('.contrat-inline-editeur input')
   expect(reedition.value).toBe('Nadia KORA')
   await act(async () => {
