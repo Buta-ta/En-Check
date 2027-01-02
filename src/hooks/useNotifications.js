@@ -298,6 +298,17 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
           })
           if (errAlertes || !Array.isArray(alertes)) throw errAlertes || new Error('Alertes non disponibles')
 
+          // Photo de profil des salariés concernés, pour la fenêtre explicative (repli : initiales).
+          // La RPC ne renvoie que l'identifiant : la photo se lit sur la fiche salarié.
+          const idsAlertes = [...new Set(alertes.map(a => a?.employee_id).filter(Boolean))]
+          const photosAlertes = new Map()
+          if (idsAlertes.length > 0) {
+            try {
+              const { data: salaries } = await supabase.from('employees').select('id, photo_url').in('id', idsAlertes)
+              ;(salaries || []).forEach(s => photosAlertes.set(s.id, s.photo_url || ''))
+            } catch (e) { log('Photos alertes indisponibles:', e?.message) }
+          }
+
           // ═══ Signaux d'assiduité — un par personne, détail propre (max 5) ═══
           ;(alertes || []).filter(a => a?.type === 'assiduite_signal' && !a.lu).slice(0, 5)
             .forEach(a => {
@@ -309,6 +320,8 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
                 actionnable: true,
                 title: a.titre,
                 subtitle: a.detail || a.employe || 'Signal d\'assiduité',
+                photoNom: a.employe || '',
+                photoUrl: photosAlertes.get(a.employee_id) || '',
                 icon: 'activity',
                 color: GRAVITE_COULEUR[a.gravite] || '#3B82F6',
                 path: '/pointages',
@@ -334,7 +347,13 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               // Détail de chaque alerte regroupée, pour la fenêtre explicative.
               elements: alertes
                 .filter(a => g.ids.includes(a.id))
-                .map(a => ({ titre: a.titre, employe: a.employe, detail: a.detail, quand: a.quand })),
+                .map(a => ({
+                  titre: a.titre,
+                  employe: a.employe,
+                  detail: a.detail,
+                  quand: a.quand,
+                  photoUrl: photosAlertes.get(a.employee_id) || '',
+                })),
               typesAlertes: g.ids.map(id => alertes.find(a => a.id === id)?.type || null),
               icon: 'clock',
               color: GRAVITE_COULEUR[g.gravite] || '#3B82F6',
